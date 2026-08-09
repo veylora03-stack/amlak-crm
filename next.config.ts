@@ -1,0 +1,63 @@
+import type { NextConfig } from "next";
+
+// NOTE: dev/build scripts (package.json) run Next with `--webpack` because Turbopack
+// (the Next 16 default) deterministically corrupts the generated CSS for Tailwind v4.1
+// `data-[state=...]:fade-in-0/fade-out-0` arbitrary variants on this machine (NUL bytes
+// in the emitted selector -> "Parsing CSS source code failed" -> every page 500s).
+// Standalone PostCSS produces clean output, so webpack is the safe path. Keep --webpack!
+const nextConfig: NextConfig = {
+  output: "standalone",
+
+  /* ── TypeScript ── */
+  typescript: {
+    ignoreBuildErrors: false,
+  },
+
+  /* ── React ── */
+  // ── A3 FIX: Enable React strict mode for better development warnings ──
+  reactStrictMode: true,
+
+  /* ── SPA Fallback — all non-API, non-static routes return the same HTML shell ──
+     Note: Removed fallback rewrite to prevent interference with API routes.
+     The SPA is a single-page app that loads on /, and the client-side router
+     handles navigation. API routes are handled by their own route handlers. */
+
+  /* ── Security headers — now handled by middleware.ts (Edge Runtime) ──
+     CSP, CORS, CSRF, and other security headers are set in middleware
+     to ensure they apply consistently to all API routes with proper
+     Edge Runtime compatibility. The next.config.ts headers() function
+     is kept as a fallback for non-API routes only. */
+  headers: async () => [
+    {
+      source: '/(.*)',
+      headers: [
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'X-Frame-Options', value: 'DENY' },
+        { key: 'X-XSS-Protection', value: '0' },
+        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+      ],
+    },
+  ],
+
+  /* ── Package Import Optimization ──
+     Enables tree-shaking for barrel-import packages.
+     Instead of bundling the entire package, Next.js only
+     includes the specific exports actually used. */
+  experimental: {
+    optimizePackageImports: [
+      'framer-motion',     // ~30KB gzip — used in 29 files
+      'lucide-react',      // tree-shakeable icons — used in many files
+      'recharts',          // ~70KB gzip — used in dashboard
+      'date-fns',          // date utility — used across app
+      '@radix-ui/react-dialog',
+      '@radix-ui/react-dropdown-menu',
+      '@radix-ui/react-popover',
+      '@radix-ui/react-select',
+      '@radix-ui/react-tabs',
+      '@radix-ui/react-accordion',
+    ],
+  },
+};
+
+export default nextConfig;
