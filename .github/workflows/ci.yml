@@ -16,6 +16,12 @@ jobs:
       # prisma/ by Prisma, i.e. <repo>/db/e2e-test.db (absolute path used by the
       # Playwright webServer at runtime).
       DATABASE_URL: file:../db/e2e-test.db
+      # The app hard-fails in production mode when these are missing (config.ts
+      # strict validation), so the build needs them. Use real repo secrets when
+      # configured; otherwise fall back to CI-only throwaway values — tests only
+      # need consistency between seed and server, never real credentials.
+      SESSION_SECRET: ${{ secrets.SESSION_SECRET || 'ci-only-session-secret-0123456789abcdef0123456789abcdef' }}
+      ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY || '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef' }}
 
     steps:
       - name: Checkout
