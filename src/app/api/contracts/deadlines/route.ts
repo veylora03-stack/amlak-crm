@@ -29,7 +29,9 @@ export async function GET(request: NextRequest) {
     futureDate.setMonth(futureDate.getMonth() + months);
 
     const where: Record<string, unknown> = {
-      endDate: { not: null, lte: futureDate },
+      // endDate is non-nullable in the schema — Prisma rejects `not: null`
+      // combined with other filters ("Argument `not` must not be null.")
+      endDate: { lte: futureDate },
       status: { in: ['ACTIVE', 'NEAR_END'] },
       deletedAt: null,
     };

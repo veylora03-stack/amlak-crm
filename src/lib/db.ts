@@ -86,6 +86,11 @@ function createSerializedClient(): PrismaClient {
 
   // $transaction is serialized as a unit — it can contain multiple writes and
   // must be atomic (the single-writer rule applies for its whole duration).
+  //
+  // ⚠️ NOTE: use ONLY the interactive form `$transaction(async (tx) => {...})`.
+  // The array form `$transaction([db.model.write(...), ...])` breaks because the
+  // wrapped delegates above return plain (already-started) Promises, and Prisma's
+  // array form requires lazy PrismaClient promises.
   if (typeof (client as any).$transaction === 'function') {
     const originalTransaction = (client as any).$transaction;
     (client as any).$transaction = function (...args: unknown[]) {

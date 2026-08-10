@@ -127,15 +127,19 @@ export async function PUT(request: NextRequest) {
     }
 
     // ── Use upsert in a transaction (createMany+skipDuplicates not supported in SQLite) ──
-    await db.$transaction(
-      Object.entries(body).map(([key, value]) =>
-        db.appSetting.upsert({
+    // NOTE: must use the interactive form — db.ts wraps write delegates with a
+    // serializer that returns plain Promises, and Prisma's array-form
+    // $transaction requires lazy PrismaClient promises ("All elements of the
+    // array need to be Prisma Client promises").
+    await db.$transaction(async (tx) => {
+      for (const [key, value] of Object.entries(body)) {
+        await tx.appSetting.upsert({
           where: { key },
           update: { value: String(value) },
           create: { key, value: String(value) },
-        })
-      )
-    );
+        });
+      }
+    });
 
     // ── Create audit log ──
     await createAuditLog({

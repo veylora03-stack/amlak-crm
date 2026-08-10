@@ -11,6 +11,7 @@ import { Handshake, Plus, Shield } from 'lucide-react';
 import { apiGet, handleApiResponse } from '@/lib/api-client';
 import { crmToast } from '@/lib/crm-toast';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useCRMStore } from '@/lib/store';
 import type { Deal, DealStage, DealFormData } from '@/types/crm-v11';
 import type { DealFiltersState, DealFormMode } from '../types/deal-ui';
 import { useDeals } from '../hooks/use-deals';
@@ -70,6 +71,18 @@ export function DealsPage() {
 
   // Delete confirmation
   const [deleteDealId, setDeleteDealId] = useState<string | null>(null);
+
+  // ── Quick-Add: open the create form when the global Quick-Add menu asks for it ──
+  const activeDialog = useCRMStore((s) => s.activeDialog);
+  useEffect(() => {
+    if (activeDialog === 'add-deal') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: open the form in response to the global Quick-Add request (an event dispatched from another component via the store); the state updates are the point of the effect
+      setFormMode('create');
+      setFormDeal(null);
+      setFormOpen(true);
+      useCRMStore.getState().setActiveDialog(null);
+    }
+  }, [activeDialog]);
 
   // Fetch deals on mount and when filters change
   useEffect(() => {

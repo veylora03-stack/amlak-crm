@@ -144,6 +144,30 @@ server: {
 - **build production نوسازی شد** — build قبلی (۷ آگوست) پیش از فیکس قیف بود.
 - `.gitignore`: آرتیفکتهای گزارش e2e (`/tests/e2e-report/`, `/tests/e2e-results.json`) اضافه شدند.
 
+### ۷. اجرای پروژه و تست تکبهتک قسمتها — باگهای جدید پیدا و رفع شد 🚨
+
+پروژه با dev server (روی DB تستی `e2e-test.db`) بالا آمد و همهی ماژولها، دیالوگها و API ها تست شدند. چهار باگ واقعی جدید پیدا و رفع شد:
+
+#### ۷.۱ `src/app/api/contracts/deadlines/route.ts` — 500 در سررسید قراردادها 🐛
+**مشکل:** `endDate: { not: null, lte: futureDate }` — Prisma 6 این ترکیب را رد میکند («Argument `not` must not be null.») و کل صفحهی سررسید قراردادها 500 میداد.
+**فیکس:** `endDate: { lte: futureDate }` (فیلد در schema اجباری است، پس `not: null` زائد بود).
+
+#### ۷.۲ Quick-Add: «ایجاد لید» و «ایجاد قرارداد فروش» هیچ کاری نمیکردند 🐛
+**مشکل:** منوی افزودن سریع `setActiveDialog('add-lead'/'add-deal')` را صدا میزد ولی **هیچ دیالوگی** این شناسهها را مصرف نمیکرد (دیالوگهای سراسری فقط add-rental/sale/customer/requirement/contract را دارند).
+**فیکس:** `LeadsPage` و `DealsPage` حالا به `activeDialog` از store واکنش نشان میدهند — وقتی برابر `add-lead`/`add-deal` باشد، فرم ساخت را باز و رویداد را مصرف میکنند.
+
+#### ۷.۳ `src/app/api/settings/route.ts` — 500 در ذخیرهی تنظیمات 🐛
+**مشکل:** فرم آرایهای `$transaction([...])` با wrapper سریالسازی نوشتنها در `src/lib/db.ts` ناسازگار است — متدهای wrapped شده Promise عادی (فوراً اجراشونده) برمیگردانند ولی Prisma در فرم آرایهای PrismaPromise های lazy میخواهد («All elements of the array need to be Prisma Client promises»). نتیجه: ذخیرهی هر تنظیمی 500.
+**فیکس:** تبدیل به فرم interactive (`$transaction(async (tx) => {...})`) + هشدار در `db.ts` که فقط از فرم interactive استفاده شود.
+
+#### ۷.۴ favicon گمشده — خطای 404 در کنسول 🐛
+`/favicon.ico` و `/apple-touch-icon.png` 404 میدادند. `src/app/icon.svg` (هگزاگون ایندیگو هماهنگ با لوگوی اپ) اضافه شد — Next آن را بهصورت خودکار بهعنوان icon سرو میکند.
+
+#### ۷.۵ `tests/e2e/module-smoke.spec.ts` — **ایجاد** 🎭
+تست دود که در همهی ۲۴ ماژول منو قدم میزند و هر ۷ دیالوگ quick-add را باز میکند (دسکتاپ) و برای هر ماژول page error، console error و درخواست API ناموفق جمع میکند — دسکتاپ + موبایل (روی موبایل quick-add چون در هدر دسکتاپی است skip میشود).
+
+**تأیید API (CRUD مستقیم با curl روی DB تستی):** login، regions، customers (POST/GET/PUT/DELETE)، leads (POST/status/DELETE)، properties (POST/GET/DELETE)، tasks (POST/complete/DELETE)، settings (PUT + restore)، notifications، search، audit-logs، users، dashboard، sales-dashboard، excel export (فایل xlsx معتبر)، backups (VACUUM INTO + DELETE) — همه 200/201. موارد 400 اولیه همگی خطای payload تست بودند (dedupe تلفن/نام، نام فیلدها)، نه باگ؛ Persian خام در URL هم 400 استاندارد llhttp است (مرورگرها encode میکنند).
+
 ---
 
 ## 🧪 تستهای انجام شده
@@ -153,7 +177,8 @@ server: {
 | `npx vitest run` | ✅ ۱۹ فایل / ۳۶۳ تست (قبلاً ۳۴۷) |
 | `npx eslint .` | ✅ ۰ خطا و ۰ هشدار |
 | `npx tsc --noEmit` | ✅ بدون خطا |
-| `npx playwright test` | ✅ ۴/۴ (desktop + mobile) |
+| `npx playwright test` (e2e اصلی) | ✅ ۴/۴ (desktop + mobile) |
+| `npx playwright test` (module-smoke) | ✅ ۲/۲ — ۲۴ ماژول + ۷ دیالوگ، بدون خطا |
 | `GET /api/auth` + `/api/sales-dashboard` (curl) | ✅ 200 — login موفق، `mustChangePassword: false`، دادهی کامل funnel |
 
 ---
@@ -200,5 +225,12 @@ tests/e2e/sales-dashboard.spec.ts         (ایجاد — ۴ تست e2e)
 prisma/seed-e2e.ts                        (mustChangePassword: false)
 playwright.config.ts                      (node + chrome + PORT + DB تستی)
 .gitignore                                (آرتیفکتهای e2e)
+src/app/api/contracts/deadlines/route.ts   (فیکس 500 — not: null)
+src/features/leads/components/LeadsPage.tsx        (Quick-Add باز شدن فرم)
+src/features/deals/components/DealsPage.tsx        (Quick-Add باز شدن فرم)
+src/app/api/settings/route.ts                      (فیکس 500 — $transaction interactive)
+src/lib/db.ts                                      (هشدار: فقط فرم interactive)
+src/app/icon.svg                                   (ایجاد — favicon)
+tests/e2e/module-smoke.spec.ts                     (ایجاد — قدم زدن در همهی ماژولها)
 docs/CHANGES_REPORT_2026-08-10.md         (این گزارش)
 ```

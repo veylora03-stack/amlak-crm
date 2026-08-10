@@ -12,6 +12,7 @@ import { UserPlus, Shield } from 'lucide-react';
 import { apiGet, handleApiResponse } from '@/lib/api-client';
 import { crmToast } from '@/lib/crm-toast';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useCRMStore } from '@/lib/store';
 import type { Lead, LeadStatus, LeadFormData } from '@/types/crm-v11';
 import type { LeadFiltersState } from '../types/lead-ui';
 import { useLeads } from '../hooks/use-leads';
@@ -65,6 +66,18 @@ export function LeadsPage() {
   const [convertOpen, setConvertOpen] = useState(false);
   const [convertingLead, setConvertingLead] = useState<Lead | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+
+  // ── Quick-Add: open the create form when the global Quick-Add menu asks for it ──
+  const activeDialog = useCRMStore((s) => s.activeDialog);
+  useEffect(() => {
+    if (activeDialog === 'add-lead') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: open the form in response to the global Quick-Add request (an event dispatched from another component via the store); the state updates are the point of the effect
+      setFormMode('create');
+      setEditingLead(null);
+      setFormOpen(true);
+      useCRMStore.getState().setActiveDialog(null);
+    }
+  }, [activeDialog]);
 
   // ── Fetch users and regions for filters/form ──
   useEffect(() => {
