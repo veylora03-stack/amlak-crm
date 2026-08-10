@@ -12,10 +12,11 @@ jobs:
     timeout-minutes: 30
 
     env:
-      # Dedicated e2e database — never the real custom.db. Resolved relative to
-      # prisma/ by Prisma, i.e. <repo>/db/e2e-test.db (absolute path used by the
-      # Playwright webServer at runtime).
-      DATABASE_URL: file:../db/e2e-test.db
+      # Dedicated e2e database — never the real custom.db. ABSOLUTE path is
+      # required: the prisma CLI resolves relative file: URLs against prisma/,
+      # but the standalone server resolves them against the bundled schema dir
+      # inside .next/standalone, so a relative URL can't open the file at runtime.
+      DATABASE_URL: file:${{ github.workspace }}/db/e2e-test.db
       # The app hard-fails in production mode when these are missing (config.ts
       # strict validation), so the build needs them. Use real repo secrets when
       # configured; otherwise fall back to CI-only throwaway values — tests only
