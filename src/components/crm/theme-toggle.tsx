@@ -12,6 +12,7 @@ export function ThemeToggle() {
 
   // Sync theme class to <html> element on mount & changes
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: `mounted` is an SSR hydration guard (must start false on server, flip once on mount) — the standard pattern for preventing a hydration mismatch.
     setMounted(true);
     const root = document.documentElement;
     root.classList.remove('dark', 'light');

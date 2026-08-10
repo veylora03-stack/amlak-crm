@@ -59,10 +59,14 @@ export function JalaliDatePicker({
   const inputRef = useRef<HTMLInputElement>(null);
 
   // ── Mount guard for Portal (document.body doesn't exist during SSR) ──
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: `mounted` is an SSR hydration guard (server renders false, flips once on mount) to keep createPortal safe
+    setMounted(true);
+  }, []);
 
   // ── Convert incoming ISO string to DateObject for display ──
   useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect -- intentional: converts the external `value` prop (Gregorian ISO) into internal Jalali display state whenever it changes; the picker's text input is deliberately controlled by this derived state */
     if (value) {
       try {
         const d = new DateObject({
@@ -82,6 +86,7 @@ export function JalaliDatePicker({
       setDateObj(null);
       setInputValue('');
     }
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, [value]);
 
   // ── Close panel when clicking outside ──
@@ -106,30 +111,11 @@ export function JalaliDatePicker({
   }, [showPanel]);
 
   // ── Drag handlers — direct DOM manipulation, NO state updates ──
-  const handleDragStart = useCallback((e: React.MouseEvent | React.TouchEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    isDraggingRef.current = true;
-
-    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
-
-    // Use getBoundingClientRect for the ACTUAL rendered position (not state)
-    const rect = panelRef.current?.getBoundingClientRect();
-    if (rect) {
-      dragOffsetRef.current = {
-        offsetX: clientX - rect.left,
-        offsetY: clientY - rect.top,
-      };
-    }
-
-    // Add global listeners
-    document.addEventListener('mousemove', handleDragMove);
-    document.addEventListener('mouseup', handleDragEnd);
-    document.addEventListener('touchmove', handleDragMove, { passive: false });
-    document.addEventListener('touchend', handleDragEnd);
-  }, []);
-
+  // handleDragEnd references itself to detach its own listeners, so it is
+  // stored in a ref (handleDragEndRef) that the callbacks read/write instead of
+  // self-referencing the const directly (which would be a TDZ violation).
+  // All three callbacks are stable, so the unmount-cleanup effect never churns.
+  const handleDragEndRef = useRef<() => void>(() => {});
   const handleDragMove = useCallback((e: MouseEvent | TouchEvent) => {
     if (!isDraggingRef.current || !panelRef.current) return;
     e.preventDefault();
@@ -162,9 +148,38 @@ export function JalaliDatePicker({
     }
 
     document.removeEventListener('mousemove', handleDragMove);
-    document.removeEventListener('mouseup', handleDragEnd);
+    document.removeEventListener('mouseup', handleDragEndRef.current);
     document.removeEventListener('touchmove', handleDragMove);
-    document.removeEventListener('touchend', handleDragEnd);
+    document.removeEventListener('touchend', handleDragEndRef.current);
+  }, [handleDragMove]);
+
+  // Keep the ref pointing at the latest callback (handleDragEnd is stable, so this runs once)
+  useEffect(() => {
+    handleDragEndRef.current = handleDragEnd;
+  }, [handleDragEnd]);
+
+  const handleDragStart = useCallback((e: React.MouseEvent | React.TouchEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    isDraggingRef.current = true;
+
+    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+
+    // Use getBoundingClientRect for the ACTUAL rendered position (not state)
+    const rect = panelRef.current?.getBoundingClientRect();
+    if (rect) {
+      dragOffsetRef.current = {
+        offsetX: clientX - rect.left,
+        offsetY: clientY - rect.top,
+      };
+    }
+
+    // Add global listeners
+    document.addEventListener('mousemove', handleDragMove);
+    document.addEventListener('mouseup', handleDragEndRef.current);
+    document.addEventListener('touchmove', handleDragMove, { passive: false });
+    document.addEventListener('touchend', handleDragEndRef.current);
   }, [handleDragMove]);
 
   // ── Open calendar panel positioned near the input ──

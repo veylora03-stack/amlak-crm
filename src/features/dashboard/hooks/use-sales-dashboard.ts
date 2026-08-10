@@ -33,8 +33,8 @@ export function useSalesDashboard(initialFilter?: DashboardFilter) {
   }, []);
 
   // ── Initial fetch ──
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: only run on mount
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: fetch-on-mount; state updates resolve asynchronously after the API call, not synchronously
     fetchData(state.filter);
   }, []);
 

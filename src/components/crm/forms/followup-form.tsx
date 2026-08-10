@@ -185,7 +185,7 @@ export function FollowupForm({ onClose, userId, customerId, contractId, property
             <div className="mt-2 border border-crm-border rounded-lg max-h-40 overflow-y-auto" role="listbox" aria-label="نتایج جست‌وجوی مشتری">
               {customerResults.map(c => (
                 <div key={c.id} className="p-2.5 hover:bg-crm-primary/10 cursor-pointer border-b border-crm-border/50 flex justify-between transition-colors"
-                  role="option" aria-label={`${c.fullName} - ${c.phonePrimary}`}
+                  role="option" aria-selected={false} aria-label={`${c.fullName} - ${c.phonePrimary}`}
                   onClick={() => { setField('customerId', c.id); setField('customerName', c.fullName); setCustomerSearch(c.fullName); setCustomerResults([]); }}>
                   <span className="text-sm font-medium">{c.fullName}</span>
                   <span className="text-muted-foreground text-sm" dir="ltr">{formatPhone(c.phonePrimary)}</span>
@@ -215,7 +215,7 @@ export function FollowupForm({ onClose, userId, customerId, contractId, property
             <div className="mt-2 border border-crm-border rounded-lg max-h-40 overflow-y-auto" role="listbox" aria-label="نتایج جست‌وجوی قرارداد">
               {contractResults.map(c => (
                 <div key={c.id} className="p-2.5 hover:bg-crm-primary/10 cursor-pointer border-b border-crm-border/50 transition-colors"
-                  role="option" aria-label={`${c.code || c.id} — ${c.tenant?.fullName || ''}`}
+                  role="option" aria-selected={false} aria-label={`${c.code || c.id} — ${c.tenant?.fullName || ''}`}
                   onClick={() => { setField('contractId', c.id); setField('contractTitle', c.code || c.property?.title || ''); setContractSearch(c.code || c.property?.title || ''); setContractResults([]); }}>
                   <span className="text-sm">{c.code || c.id} — {c.tenant?.fullName || ''}</span>
                 </div>

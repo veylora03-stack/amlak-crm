@@ -108,10 +108,13 @@ export function errorResponse(message: string, status = 400, details?: unknown):
 }
 
 // Pagination helper - extracts page and pageSize from query params
+// H8 FIX: safeParseInt guards against NaN — parseInt('abc') is NaN and
+// Math.max(1, NaN) propagates NaN into skip/take, crashing Prisma with a 500.
+// Invalid input now falls back to defaults instead.
 export function getPaginationParams(request: NextRequest) {
   const url = new URL(request.url);
-  const page = Math.max(1, parseInt(url.searchParams.get('page') || '1'));
-  const pageSize = Math.min(100, Math.max(1, parseInt(url.searchParams.get('pageSize') || '20')));
+  const page = Math.max(1, safeParseInt(url.searchParams.get('page')) ?? 1);
+  const pageSize = Math.min(100, Math.max(1, safeParseInt(url.searchParams.get('pageSize')) ?? 20));
   const skip = (page - 1) * pageSize;
   const take = pageSize;
   return { page, pageSize, skip, take };

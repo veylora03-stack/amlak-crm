@@ -58,6 +58,7 @@ export function DealsPage() {
   useEffect(() => {
     const pipelineDealId = getSelectedDealFromPipeline();
     if (pipelineDealId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: one-time cross-feature navigation sync on mount
       setSelectedDealId(pipelineDealId);
     }
   }, []);
@@ -81,7 +82,6 @@ export function DealsPage() {
         assignedUserId: filters.assignedUserId || undefined,
       });
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchDeals is a stable callback from hook; including it causes infinite re-fetch
   }, [page, filters, canReadDeal]);
 
   // Fetch users, leads, customers, properties for form dropdowns

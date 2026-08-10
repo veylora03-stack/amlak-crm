@@ -337,7 +337,7 @@ export function RentalPropertyForm({ onClose, editData, userId }: Props) {
           <div className="border border-crm-border rounded-lg max-h-40 overflow-y-auto" role="listbox" aria-label="نتایج جست‌وجو">
             {customers.map(c => (
               <div key={c.id} className="p-2.5 hover:bg-crm-primary/10 cursor-pointer border-b border-crm-border/50 flex justify-between transition-colors"
-                role="option" aria-label={`${c.fullName} - ${c.phonePrimary}`}
+                role="option" aria-selected={false} aria-label={`${c.fullName} - ${c.phonePrimary}`}
                 onClick={() => { setField('landlordId', c.id); setCustomerSearch(c.fullName); setCustomers([]); }}>
                 <span className="text-sm font-medium">{c.fullName}</span>
                 <span className="text-muted-foreground text-sm" dir="ltr">{c.phonePrimary}</span>

@@ -1,3 +1,4 @@
+import path from 'path';
 import { defineConfig, devices } from '@playwright/test';
 
 /**
@@ -73,6 +74,8 @@ export default defineConfig({
       name: 'desktop-chrome',
       use: {
         ...devices['Desktop Chrome'],
+        // Use the system-installed Chrome (avoids downloading Chrome for Testing)
+        channel: 'chrome',
         viewport: { width: 1440, height: 900 },
       },
     },
@@ -80,6 +83,7 @@ export default defineConfig({
       name: 'mobile-chrome',
       use: {
         // Mobile Chrome emulation (Pixel 5 viewport) — avoids WebKit dependency
+        channel: 'chrome',
         viewport: { width: 393, height: 851 },
         userAgent: 'Mozilla/5.0 (Linux; Android 13; Pixel 5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
         hasTouch: true,
@@ -93,7 +97,21 @@ export default defineConfig({
   // Production behavior is unchanged (5/15min auth, 300/1min general) — the E2E_TEST
   // flag is only set for the test server process started by Playwright
   webServer: {
-    command: 'E2E_TEST=true npm run start',
+    // Run the standalone production server with Node directly (bun is not
+    // required — server.js is plain Node). E2E_TEST=true skips rate limiting.
+    command: 'node .next/standalone/server.js',
+    env: {
+      // Skip auth rate limiting for the test server only
+      E2E_TEST: 'true',
+      // Pin the port — the parent shell may export a different PORT
+      PORT: '3000',
+      // Point the server at a dedicated e2e database (never the real custom.db).
+      // An absolute path is required: Prisma resolves relative file: URLs
+      // against the bundled schema dir inside .next/standalone, not CWD.
+      DATABASE_URL:
+        process.env.DATABASE_URL ??
+        `file:${path.resolve(__dirname, 'db/e2e-test.db').replace(/\\/g, '/')}`,
+    },
     port: 3000,
     timeout: 120_000,
     reuseExistingServer: !process.env.CI,

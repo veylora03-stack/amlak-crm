@@ -156,8 +156,8 @@ export function CustomerProfile({ customerId, onClose }: CustomerProfileProps) {
             <div className="flex items-center gap-1.5 text-sm mt-1 flex-wrap">
               <span className="text-muted-foreground font-mono text-xs shrink-0">{customer.code}</span>
               {sourceInfo && (
-                <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium shrink-0 ${getSourceBadge(sourceInfo as any)}`}>
-                  {CUSTOMER_SOURCE_MAP[sourceInfo as any]}
+                <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium shrink-0 ${getSourceBadge((sourceInfo as any).source ?? sourceInfo)}`}>
+                  {CUSTOMER_SOURCE_MAP[(sourceInfo as any).source ?? sourceInfo]}
                 </span>
               )}
               {customer.roles?.slice(0, 2).map((r: any) => (
@@ -311,9 +311,6 @@ export function CustomerProfile({ customerId, onClose }: CustomerProfileProps) {
                   </div>
                   <div className="bg-crm-bg/50 border border-crm-border rounded-md px-3 py-2">
                     <span className="text-muted-foreground text-xs">روش اولین ارتباط</span>
-                    // @ts-expect-error Phase 10: type assertion needed
-                    // @ts-expect-error Phase 10: type assertion needed
-                    // @ts-expect-error Phase 10: type assertion needed
                     <p className="font-bold">{divarContactMethodMap[divarInfo.firstContactMethod as string] || divarInfo.firstContactMethod || '—'}</p>
                   </div>
                   <div className="bg-crm-bg/50 border border-crm-border rounded-md px-3 py-2">

@@ -285,7 +285,7 @@ export function ContractForm({ onClose, userId, editData }: ContractFormProps) {
           <div className="mt-2 border border-crm-border rounded-lg max-h-40 overflow-y-auto" role="listbox" aria-label="نتایج جست‌وجوی درخواست">
             {requirementResults.map(r => (
               <div key={r.id} className="p-2.5 hover:bg-crm-primary/10 cursor-pointer border-b border-crm-border/50 transition-colors"
-                role="option" aria-label={`${r.code || r.id} — ${r.customer?.fullName || ''}`}
+                role="option" aria-selected={false} aria-label={`${r.code || r.id} — ${r.customer?.fullName || ''}`}
                 onClick={() => { setField('requirementId', r.id); setRequirementSearch(r.code || r.id); setRequirementResults([]); }}>
                 <span className="text-sm">{r.code || r.id} — {r.customer?.fullName || ''}</span>
               </div>
@@ -319,7 +319,7 @@ export function ContractForm({ onClose, userId, editData }: ContractFormProps) {
           <div className="mt-2 border border-crm-border rounded-lg max-h-40 overflow-y-auto" role="listbox" aria-label="نتایج جست‌وجوی مستاجر">
             {tenantResults.map(c => (
               <div key={c.id} className="p-2.5 hover:bg-crm-primary/10 cursor-pointer border-b border-crm-border/50 flex justify-between transition-colors"
-                role="option" aria-label={`${c.fullName} - ${c.phonePrimary}`}
+                role="option" aria-selected={false} aria-label={`${c.fullName} - ${c.phonePrimary}`}
                 onClick={() => { setField('tenantId', c.id); setField('tenantName', c.fullName); setTenantSearch(c.fullName); setTenantResults([]); clearError('tenantId'); }}>
                 <span className="text-sm font-medium">{c.fullName}</span>
                 <span className="text-muted-foreground text-sm" dir="ltr">{formatPhone(c.phonePrimary)}</span>

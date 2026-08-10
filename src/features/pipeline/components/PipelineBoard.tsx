@@ -67,7 +67,6 @@ export function PipelineBoard({ onDealClick }: PipelineBoardProps) {
   } | null>(null);
 
   // Fetch pipeline on mount
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: only run on mount
   useEffect(() => {
     if (canReadDeal()) {
       fetchPipeline();

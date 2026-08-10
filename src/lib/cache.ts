@@ -6,7 +6,7 @@ import { LRUCache } from 'lru-cache';
 import { DEFAULT_CACHE_TTL_MS, DEFAULT_CACHE_MAX_ENTRIES } from '@/lib/config';
 
 // ── Create a typed LRU cache instance ──
-export function createLRUCache<T extends {}>(options?: {
+export function createLRUCache<T extends object>(options?: {
   max?: number;
   ttl?: number;
   maxSize?: number;

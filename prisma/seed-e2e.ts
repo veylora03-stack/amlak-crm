@@ -56,16 +56,16 @@ async function main() {
 
   // ── Create Users ──
   const admin = await prisma.user.create({
-    data: { email: 'admin@crm.ir', password: await hash('admin123', 12), name: 'مدیر سیستم', role: UserRole.ADMIN, isActive: true },
+    data: { email: 'admin@crm.ir', password: await hash('admin123', 12), name: 'مدیر سیستم', role: UserRole.ADMIN, isActive: true, mustChangePassword: false },
   });
   const manager = await prisma.user.create({
-    data: { email: 'manager@crm.ir', password: await hash('manager123', 12), name: 'مدیر فروش', role: UserRole.MANAGER, isActive: true },
+    data: { email: 'manager@crm.ir', password: await hash('manager123', 12), name: 'مدیر فروش', role: UserRole.MANAGER, isActive: true, mustChangePassword: false },
   });
   const consultant = await prisma.user.create({
-    data: { email: 'consultant@crm.ir', password: await hash('consultant123', 12), name: 'مشاور املاک', role: UserRole.CONSULTANT, isActive: true },
+    data: { email: 'consultant@crm.ir', password: await hash('consultant123', 12), name: 'مشاور املاک', role: UserRole.CONSULTANT, isActive: true, mustChangePassword: false },
   });
   const viewer = await prisma.user.create({
-    data: { email: 'viewer@crm.ir', password: await hash('viewer123', 12), name: 'ناظر', role: UserRole.VIEWER, isActive: true },
+    data: { email: 'viewer@crm.ir', password: await hash('viewer123', 12), name: 'ناظر', role: UserRole.VIEWER, isActive: true, mustChangePassword: false },
   });
 
   console.log('  ✅ Users created');

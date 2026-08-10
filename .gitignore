@@ -72,6 +72,9 @@ dev.out.log
 # `test/` must stay tracked — vitest.config.ts requires test/setup.tsx
 !test/
 test-results/
+# Playwright e2e artifacts
+/tests/e2e-report/
+/tests/e2e-results.json
 prompt
 
 server.log

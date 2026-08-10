@@ -41,4 +41,43 @@ describe('SalesFunnelChart', () => {
     const { container } = render(<SalesFunnelChart funnel={null} loading={false} />);
     expect(container.innerHTML).toBe('');
   });
+
+  // ── Regression tests: Rules-of-Hooks crash fix ──
+  // The hooks (useMemo) used to be called AFTER the early `return`s, so the hook
+  // count changed between renders (0 hooks while loading → 2 hooks once data
+  // arrived), crashing with "Rendered more hooks than during the previous
+  // render". These tests assert that transitioning between states in the SAME
+  // mounted component does not throw.
+
+  it('does not crash when transitioning from loading to loaded', () => {
+    const { rerender } = render(<SalesFunnelChart funnel={null} loading={true} />);
+    expect(() => {
+      rerender(<SalesFunnelChart funnel={mockFunnel} loading={false} />);
+    }).not.toThrow();
+    expect(screen.getByText('قیف فروش')).toBeInTheDocument();
+  });
+
+  it('does not crash when transitioning from loaded back to loading', () => {
+    const { rerender } = render(<SalesFunnelChart funnel={mockFunnel} loading={false} />);
+    expect(() => {
+      rerender(<SalesFunnelChart funnel={null} loading={true} />);
+    }).not.toThrow();
+  });
+
+  it('does not crash when transitioning from loading to empty (funnel null)', () => {
+    const { rerender, container } = render(<SalesFunnelChart funnel={null} loading={true} />);
+    expect(() => {
+      rerender(<SalesFunnelChart funnel={null} loading={false} />);
+    }).not.toThrow();
+    // Component returns null — nothing but the empty testing-library container remains
+    expect(container.innerHTML).toBe('');
+  });
+
+  it('does not crash when funnel arrives then clears', () => {
+    const { rerender } = render(<SalesFunnelChart funnel={null} loading={false} />);
+    rerender(<SalesFunnelChart funnel={mockFunnel} loading={false} />);
+    expect(() => {
+      rerender(<SalesFunnelChart funnel={null} loading={false} />);
+    }).not.toThrow();
+  });
 });

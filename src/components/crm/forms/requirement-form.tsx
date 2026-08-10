@@ -260,7 +260,7 @@ export function RequirementForm({ onClose, userId, editData }: RequirementFormPr
           <div className="mt-2 border border-crm-border rounded-lg max-h-40 overflow-y-auto" role="listbox" aria-label="نتایج جست‌وجوی مشتری">
             {customerResults.map(c => (
               <div key={c.id} className="p-2.5 hover:bg-crm-primary/10 cursor-pointer border-b border-crm-border/50 flex justify-between transition-colors"
-                role="option" aria-label={`${c.fullName} - ${c.phonePrimary}`}
+                role="option" aria-selected={false} aria-label={`${c.fullName} - ${c.phonePrimary}`}
                 onClick={() => { setField('customerId', c.id); setField('customerName', c.fullName); setCustomerSearch(c.fullName); setCustomerResults([]); clearError('customerId'); }}>
                 <span className="text-sm font-medium">{c.fullName}</span>
                 <span className="text-muted-foreground text-sm" dir="ltr">{formatPhone(c.phonePrimary)}</span>

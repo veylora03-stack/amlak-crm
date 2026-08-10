@@ -37,7 +37,6 @@ export function DealDetailPage({ dealId, onBack, onDealUpdated }: DealDetailPage
   const [activityFormOpen, setActivityFormOpen] = useState(false);
   const { timeline, timelineLoading, fetchTimeline, createActivity } = useActivities();
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: only run on mount
   useEffect(() => {
     fetchDeal();
     fetchHistory();

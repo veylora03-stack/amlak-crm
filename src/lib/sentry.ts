@@ -14,7 +14,6 @@ const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 const IS_ENABLED = IS_PRODUCTION && SENTRY_DSN;
 
 // ── Lazy-loaded Sentry module reference ──
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 let sentryModule: { init: (opts: Record<string, unknown>) => void; withScope: (fn: (scope: { setExtra: (key: string, value: unknown) => void }) => void) => void; captureException: (err: Error) => void } | null = null;
 let sentryLoadAttempted = false;
 
@@ -24,8 +23,7 @@ async function loadSentry() {
   sentryLoadAttempted = true;
 
   try {
-    // Use dynamic require to avoid TypeScript/bundler errors
-    // when @sentry/nextjs is not installed
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- intentional: dynamic require so @sentry/nextjs stays an optional dependency
     sentryModule = require('@sentry/nextjs');
     return sentryModule;
   } catch {

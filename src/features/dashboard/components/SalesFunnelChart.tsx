@@ -40,6 +40,12 @@ function computeFunnelStages(data: SalesFunnelData): FunnelStage[] {
 
 // ── Sales Funnel Chart ──
 export function SalesFunnelChart({ funnel, loading }: SalesFunnelChartProps) {
+  // Hooks MUST be called unconditionally at the top — calling useMemo after an
+  // early return violates the Rules of Hooks and crashes with "Rendered more
+  // hooks than during the previous render" when `loading` flips to false.
+  const stages = useMemo(() => (funnel ? computeFunnelStages(funnel) : []), [funnel]);
+  const maxCount = useMemo(() => Math.max(...stages.map((s) => s.count), 1), [stages]);
+
   if (loading) {
     return (
       <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
@@ -56,9 +62,6 @@ export function SalesFunnelChart({ funnel, loading }: SalesFunnelChartProps) {
   }
 
   if (!funnel) return null;
-
-  const stages = useMemo(() => computeFunnelStages(funnel), [funnel]);
-  const maxCount = useMemo(() => Math.max(...stages.map((s) => s.count), 1), [stages]);
 
   return (
     <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
