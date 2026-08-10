@@ -485,7 +485,7 @@ function SidebarContent() {
             <h2 className="font-bold text-sm crm-text-primary tracking-wide">
               مدیریت املاک
             </h2>
-            <p className="text-[10px] text-muted-foreground/50 mt-0.5 tracking-wider">CRM هوشمند | v2.0</p>
+            <p className="text-[10px] text-muted-foreground/70 mt-0.5 tracking-wider">CRM هوشمند | v2.0</p>
           </div>
         </div>
         <motion.div
@@ -507,7 +507,7 @@ function SidebarContent() {
               animate={{ opacity: 1 }}
               transition={{ delay: 0.2 + groupIdx * 0.08 }}
             >
-              <p className="text-[10px] font-semibold text-muted-foreground/40 mb-1 px-3 tracking-widest uppercase">
+              <p className="text-[10px] font-semibold text-muted-foreground/60 mb-1 px-3 tracking-widest uppercase">
                 {MENU_GROUPS[groupKey]}
               </p>
               <div className="space-y-0.5">
@@ -526,7 +526,7 @@ function SidebarContent() {
                       transition={{ delay: 0.3 + groupIdx * 0.08 + itemIdx * 0.03, duration: 0.25 }}
                       whileHover={{ x: -3, transition: { duration: 0.12 } }}
                       whileTap={{ scale: 0.97 }}
-                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] transition-all relative group ${isActive ? 'crm-sidebar-item-active font-semibold' : 'text-muted-foreground/65 hover:text-crm-primary hover:bg-crm-primary/5'}`}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] transition-all relative group ${isActive ? 'crm-sidebar-item-active font-semibold' : 'text-muted-foreground hover:text-crm-primary hover:bg-crm-primary/5'}`}
                     >
                       {isActive && (
                         <motion.div

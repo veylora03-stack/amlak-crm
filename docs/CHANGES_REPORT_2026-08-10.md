@@ -190,6 +190,84 @@ server: {
 
 ---
 
+## 🎨 بررسی فرانتاند و دیزاین (دور دوم)
+
+### چه بررسی شد
+- **طراحیسیستم:** توکنهای معنایی (crm-primary/surface/text)، RTL کامل، dark/light بدون flash، فونت Vazirmatn، sonner RTL — همه سالم.
+- **کد کامپوننتها:** سایدبار، هدر، کارتها، فرمها، دیالوگها، جداول — کلاسهای معنایی و دسترسی مبتنی بر مجوز؛ ۳ badge با رنگ هاردکد (ساختار مشخص) باقی ماند.
+- **ریسپانسیو:** هر ۲۲ ماژول در دسکتاپ و موبایل — **۰ overflow افقی، ۰ خطای کنسول/HTTP**.
+- **ممیزی دسترسپذیری خودکار** (کنتراست WCAG با محاسبهی واقعی مرورگر + اهداف لمسی + `:focus-visible`).
+
+### باگهای واقعی پیدا و رفع شده (هر دو نقض AA کنتراست)
+| مشکل | قبل | بعد |
+|------|-----|-----|
+| آیتمهای غیرفعال سایدبار: `text-muted-foreground/65` (آلفای ۶۵٪) | ~۲.۹:۱ ❌ | opacity کامل → **~۵.۷:۱** ✅ |
+| آیتم فعال سایدبار (دارک): `#3b82f6` روی تینت ۱۰٪ آبی | ~۳.۵:۱ ❌ | `#60a5fa` (blue-400) → **~۷.۹:۱** ✅ |
+
+- فیکسها: `src/components/crm/crm-app.tsx` (opacity آیتمها + زیرنویسها) و `src/app/globals.css` (رنگ آیتم فعال دارک با کامنت دلیل).
+- سایر متنها (h1، بدنه، muted، هدر جدول) همگی > ۷:۱ — پاس.
+- اهداف لمسی ۳۶px (shadcn استاندارد): پاس WCAG 2.2 AA (حداقل ۲۴px) — زیر توصیهی ۴۴px Apple، یادداشت شد نه باگ.
+- `:focus-visible` در ۷ قاعدهی CSS وجود دارد ✅
+
+### تأیید
+- `eslint` روی فایلهای تغییر یافته: ۰ خطا (هشدار فقط «CSS lint نمیشود»)؛ `tsc --noEmit` تمیز.
+- ممیزی Playwright پس از فیکس: کنتراست آیتم فعال ۷.۹۳:۱ (دسکتاپ و موبایل).
+
+---
+
+## 🔧 بررسی بکاند (دور دوم) — باگهای پیدا و رفع شده
+
+### باگ ۱ — فیلتر رهن/اجاره در export املاک اجاره نادیده گرفته میشد (`excel/route.ts`)
+- `where.rentalInfo` روی `rentalWhere` (فقط fileStatus) ست میشد در حالی که بازههای رهن/اجاره در `rentalNested` ساخته شده بودند → فیلترها ساکت drop میشدند.
+- **تأیید زنده:** ملک با رهن ۲ میلیارد → `mortgageMax=1B` آن را **حذف** کرد، `mortgageMin=1.5B` آن را **شامل** کرد (قبل از فیکس هر دو او را نشان میدادند).
+
+### باگ ۲ — ورودی نامعتبر عددی → 500 (NaN در فیلترها) — ۸ نقطه
+| Route | ورودی | قبل | بعد |
+|-------|-------|-----|-----|
+| `contracts/deadlines?months=abc` | NaN → تاریخ خراب | 500 | 200 (پیشفرض ۳) |
+| `contracts?nearEndMonths=abc` | NaN | 500 | 200 (فیلتر حذف) |
+| `requirements?minUrgency=abc` | NaN | 500 | 200 |
+| `requirements?minArea/maxArea/bedrooms=abc` | NaN | 500 | 200 |
+| `properties?minArea/maxArea/minYearBuilt/maxYearBuilt=abc` | NaN | 500 | 200 |
+| `properties?bedrooms/floor=abc` | NaN | رفتار اشتباه (200 با داده) | 200 (فیلتر حذف) |
+| `excel?*&bedroomsMin=abc` و سایر فیلترهای عددی | NaN | 500 | 200 (xlsx سالم) |
+- فیکس: `safeParseInt`/helper های `safeIntParam`/`safeBigIntParam` — ورودی نامعتبر skip میشود، نه 500.
+
+### باگ ۳ — سیاست رمز ناسازگار در ریست پسورد ادمین (`users/[id]/route.ts`)
+- ریست رمز فقط ۶ کاراکتر چک میکرد، در حالی که create-user و change-password ۸+ حرف بزرگ/کوچک/رقم میخواهند.
+- فیکس: همان سیاست قوی + **اجبار تغییر رمز در لاگین بعدی** (`mustChangePassword: true`) بعد از ریست توسط ادمین.
+
+### باگ ۴ — `BigInt(estimatedValue)` بدون guard در ساخت لید (`leads/route.ts`)
+- ورودی غیرعددی (مثلاً `abc`) → BigInt throw → 500. فیکس: فقط رشتهی `\d+` پذیرفته میشود.
+
+### تأیید نهایی
+- `eslint .` ✅ ۰ / `tsc --noEmit` ✅ / `vitest` ✅ ۳۶۳/۳۶۳ / Playwright e2e علیه build پروداکشن ✅ **۶/۶**
+- تمام endpoint های قبلاً 500، حالا 200 با رفتار درست؛ دادههای تست پاکسازی شدند.
+
+---
+
+## 🔍 بررسی کامل تخصصی (دور سوم) — باگ پیدا و رفع شده
+
+### باگ ۵ — قفل شدن سیستم بدون ادمین (`users/[id]/route.ts`)
+- **مشکل:** محافظ «خود-حذفی» فقط در `DELETE` وجود داشت، ولی `PUT` به ادمین اجازه می‌داد **نقش یا وضعیت فعال حساب خودش** را تغییر دهد. یعنی تنها ادمین سیستم می‌توانست خودش را به CONSULTANT تنزل دهد یا غیرفعال کند → **صفر ادمین فعال** → قفل کامل مدیریت کاربران.
+- **فیکس (دو لایه):**
+  1. **SELF-GUARD:** تغییر نقش/غیرفعال‌سازی حساب خود → 400 با پیام فارسی.
+  2. **LAST-ADMIN GUARD:** اگر تغییر (تنزل یا غیرفعال‌سازی) روی یک ADMIN باشد و هیچ ادمین فعال دیگری وجود نداشته باشد → 400.
+- **تأیید زنده (علیه سرور):** خود-تنزیل → 400 ✅ / خود-غیرفعال‌سازی → 400 ✅ / تغییر نام خود → 200 ✅ / غیرفعال‌سازی ادمین دوم (وقتی خودش فعال است) → 200 ✅ / حذف ادمین دوم → 200 ✅ / بعد از پاک‌سازی فقط ۱ ادمین فعال باقی ماند ✅
+
+### چه چیزی در این دور بررسی شد (سالم بود)
+- **Cascade و حذف‌ها:** همه‌ی DELETE ها soft-delete + audit log + محدوده‌ی مشاور (فقط داده‌های خودش) — منسجم.
+- **Pagination:** `pageSize` به ۱۰۰ محدود، `sortBy` whitelist، `sortOrder` فقط asc/desc.
+- **منطقه زمانی:** helper ایران (+۳:۳۰) برای مرزهای امروز/فردا/منقضی — درست.
+- **Export ها:** همه `deletedAt: null` را فیلتر می‌کنند.
+- **جستجو:** parser ساختاریافته (نرمال‌سازی فارسی/عربی/اعداد) بدون SQL injection.
+- **کاربران:** جلوگیری از خود-حذفی (DELETE)، mark-all-read اعلان‌ها، bulk actions با PUT به‌ازای هر آیتم.
+
+### تأیید نهایی
+- `eslint .` ✅ ۰ / `tsc --noEmit` ✅ / `vitest` ✅ ۳۶۳/۳۶۳ / Playwright e2e علیه build پروداکشن ✅ **۶/۶**
+
+---
+
 ## ⚠️ نکات مهم
 
 1. **`seed-e2e` همهی جدولها را پاک میکند** — فقط روی `db/e2e-test.db` اجرا شود، نه `custom.db` واقعی:
@@ -243,6 +321,18 @@ docs/CHANGES_REPORT_2026-08-10.md         (این گزارش)
 next.config.ts                              (allowedDevOrigins برای پریویو)
 src/proxy.ts                                (فیکس E2E_TEST در پروداکشن)
 .github/workflows/ci.yml                    (ایجاد — CI کامل)
+package-lock.json                           (فیکس lock برای npm ci لینوکسی)
+src/app/api/attachments/route.ts            (UPLOADS_DIR خارج از build)
+src/app/api/uploads/[filename]/route.ts     (ایجاد — سرو فایل آپلود)
+next.config.ts                              (rewrite /uploads → /api/uploads)
+src/components/crm/crm-app.tsx              (کنتراست آیتمهای سایدبار)
+src/app/globals.css                         (کنتراست آیتم فعال دارک)
 db/.gitkeep                                 (ایجاد — حفظ پوشه‌ی db در git)
-playwright.config.ts                        (channel: chrome در لوکال، chromium در CI)
+playwright.config.ts                        (channel: chrome در لوکال، chromium در CI + UPLOADS_DIR)
+src/app/api/uploads/[filename]/route.ts         (ایجاد — سرو فایل‌های آپلودی از UPLOADS_DIR)
+next.config.ts                                 (rewrite /uploads -> /api/uploads)
+src/app/api/attachments/route.ts               (UPLOADS_DIR خارج از build)
+.gitignore                                     (/data/)
+data/uploads/                                  (ایجاد خودکار — خارج از build)
+src/app/api/users/[id]/route.ts                 (SELF-GUARD + LAST-ADMIN GUARD — باگ ۵)
 ```

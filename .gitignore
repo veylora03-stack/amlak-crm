@@ -49,6 +49,7 @@ cookies.txt
 # User-uploaded files & screenshots
 /public/uploads/
 /upload/
+/data/
 
 # Agent tool output, session state
 /tool-results/

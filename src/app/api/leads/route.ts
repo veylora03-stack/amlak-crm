@@ -258,7 +258,8 @@ export async function POST(request: NextRequest) {
             source: body.source || 'DIRECT_CALL',
             status: body.status || 'NEW',
             score: body.score || 0,
-            estimatedValue: body.estimatedValue ? BigInt(body.estimatedValue) : null,
+            // ── FIX: guard against non-integer input — BigInt('abc') throws (500) ──
+            estimatedValue: body.estimatedValue && /^\d+$/.test(String(body.estimatedValue)) ? BigInt(body.estimatedValue) : null,
             description: body.description || null,
             regionId: body.regionId || null,
             assignedUserId: body.assignedUserId || userId,

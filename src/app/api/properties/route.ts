@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { requirePermission, AUDIT_ACTIONS, createAuditLog, getBooleanFilter, getPaginationParams, getOrderBy, getSearchParams, paginatedResponse, parseBigIntFilter, createWithCode, jsonResponse, errorResponse, JsonParseError, parseRequestBody, validateEnum } from '@/lib/api-helpers';
+import { requirePermission, AUDIT_ACTIONS, createAuditLog, getBooleanFilter, getPaginationParams, getOrderBy, getSearchParams, paginatedResponse, parseBigIntFilter, safeParseInt, createWithCode, jsonResponse, errorResponse, JsonParseError, parseRequestBody, validateEnum } from '@/lib/api-helpers';
 import { NextRequest, NextResponse } from 'next/server';
 import { createLogger } from '@/lib/logger';
 import { ERRORS } from '@/lib/errors';
@@ -145,16 +145,16 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Bedroom filter
-    const bedrooms = params.get('bedrooms');
-    if (bedrooms) {
-      where.bedrooms = parseInt(bedrooms);
+    // Bedroom filter — safeParseInt: invalid input is skipped, never NaN (500)
+    const bedrooms = safeParseInt(params.get('bedrooms'));
+    if (bedrooms !== undefined) {
+      where.bedrooms = bedrooms;
     }
 
     // Floor filter
-    const floor = params.get('floor');
-    if (floor) {
-      where.floor = parseInt(floor);
+    const floor = safeParseInt(params.get('floor'));
+    if (floor !== undefined) {
+      where.floor = floor;
     }
 
     // Direction filter
@@ -163,23 +163,23 @@ export async function GET(request: NextRequest) {
       where.direction = direction;
     }
 
-    // Year built filter
-    const minYearBuilt = params.get('minYearBuilt');
-    const maxYearBuilt = params.get('maxYearBuilt');
-    if (minYearBuilt || maxYearBuilt) {
+    // Year built filter — safeParseInt: invalid input is skipped
+    const minYearBuilt = safeParseInt(params.get('minYearBuilt'));
+    const maxYearBuilt = safeParseInt(params.get('maxYearBuilt'));
+    if (minYearBuilt !== undefined || maxYearBuilt !== undefined) {
       const yearFilter: Record<string, unknown> = {};
-      if (minYearBuilt) yearFilter.gte = parseInt(minYearBuilt);
-      if (maxYearBuilt) yearFilter.lte = parseInt(maxYearBuilt);
+      if (minYearBuilt !== undefined) yearFilter.gte = minYearBuilt;
+      if (maxYearBuilt !== undefined) yearFilter.lte = maxYearBuilt;
       where.yearBuilt = yearFilter;
     }
 
     // Area filter
-    const minArea = params.get('minArea');
-    const maxArea = params.get('maxArea');
-    if (minArea || maxArea) {
+    const minArea = safeParseInt(params.get('minArea'));
+    const maxArea = safeParseInt(params.get('maxArea'));
+    if (minArea !== undefined || maxArea !== undefined) {
       const areaFilter: Record<string, unknown> = {};
-      if (minArea) areaFilter.gte = parseInt(minArea);
-      if (maxArea) areaFilter.lte = parseInt(maxArea);
+      if (minArea !== undefined) areaFilter.gte = minArea;
+      if (maxArea !== undefined) areaFilter.lte = maxArea;
       where.buildingArea = areaFilter;
     }
 

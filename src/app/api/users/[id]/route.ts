@@ -53,6 +53,30 @@ export async function PUT(
     const existing = await db.user.findUnique({ where: { id } });
     if (!existing) return errorResponse('کاربر یافت نشد', 404);
 
+    // ── SELF-GUARD: an admin must not demote or deactivate their own account ──
+    // (the DELETE route already blocks self-deletion; this closes the same lockout
+    //  vector through PUT — otherwise the only admin could demote/deactivate
+    //  themselves and leave the system with zero admins)
+    const isSelf = id === sessionUserId;
+    const roleChanged = body.role !== undefined && body.role !== existing.role;
+    if (isSelf && (roleChanged || body.isActive === false)) {
+      return errorResponse('شما نمی‌توانید نقش یا وضعیت فعال حساب خود را تغییر دهید', 400);
+    }
+
+    // ── LAST-ADMIN GUARD: never leave the system with zero active admins ──
+    const targetRole = body.role !== undefined ? body.role : existing.role;
+    const targetActive = body.isActive !== undefined ? body.isActive : existing.isActive;
+    const demotingOrDeactivatingAdmin =
+      existing.role === 'ADMIN' && (targetRole !== 'ADMIN' || !targetActive);
+    if (demotingOrDeactivatingAdmin) {
+      const activeAdmins = await db.user.count({
+        where: { role: 'ADMIN', isActive: true, deletedAt: null, NOT: { id } },
+      });
+      if (activeAdmins === 0) {
+        return errorResponse('غیرفعال کردن آخرین ادمین فعال مجاز نیست', 400);
+      }
+    }
+
     const updateData: Record<string, unknown> = {};
     if (body.name !== undefined) updateData.name = body.name;
     const VALID_ROLES = ['ADMIN', 'MANAGER', 'CONSULTANT', 'VIEWER'];
@@ -74,12 +98,21 @@ export async function PUT(
       updateData.email = body.email;
     }
 
-    // If password is being changed, hash it with bcrypt
+    // If password is being changed, hash it with bcrypt.
+    // ── FIX: same strength policy as create-user and change-password ──
     if (body.password) {
-      if (body.password.length < 6) {
-        return errorResponse('رمز عبور باید حداقل ۶ کاراکتر باشد', 400);
+      if (body.password.length < 8) {
+        return errorResponse('رمز عبور باید حداقل ۸ کاراکتر باشد', 400);
+      }
+      const hasUpper = /[A-Z]/.test(body.password);
+      const hasLower = /[a-z]/.test(body.password);
+      const hasDigit = /[0-9]/.test(body.password);
+      if (!hasUpper || !hasLower || !hasDigit) {
+        return errorResponse('رمز عبور باید شامل حروف بزرگ، حروف کوچک و اعداد باشد', 400);
       }
       updateData.password = await bcrypt.hash(body.password, 10);
+      // Force the user to change it on next login (admin-reset flow)
+      updateData.mustChangePassword = true;
     }
 
     const user = await db.user.update({

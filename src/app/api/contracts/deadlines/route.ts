@@ -6,6 +6,7 @@ import {
   jsonResponse,
   errorResponse,
   serializeBigInt,
+  safeParseInt,
 } from '@/lib/api-helpers';
 import { NextRequest, NextResponse } from 'next/server';
 import { createLogger } from '@/lib/logger';
@@ -23,7 +24,8 @@ export async function GET(request: NextRequest) {
     const { page, pageSize, skip, take } = getPaginationParams(request);
 
     // Default: contracts ending within 3 months
-    const months = parseInt(params.get('months') || '3');
+    // safeParseInt: invalid input falls back to 3 instead of NaN (which would 500)
+    const months = safeParseInt(params.get('months')) ?? 3;
 
     const futureDate = new Date();
     futureDate.setMonth(futureDate.getMonth() + months);

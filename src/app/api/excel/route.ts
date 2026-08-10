@@ -171,6 +171,23 @@ function safeBigInt(val: unknown): number {
   return isNaN(n) ? 0 : n;
 }
 
+// ── Filter-param guards: invalid input is SKIPPED, never NaN/BigInt-throw (500) ──
+function safeIntParam(val: string | undefined): number | undefined {
+  if (!val) return undefined;
+  const n = parseInt(val, 10);
+  return isNaN(n) ? undefined : n;
+}
+
+function safeBigIntParam(val: string | undefined): bigint | undefined {
+  if (!val) return undefined;
+  if (!/^\d+$/.test(val)) return undefined;
+  try {
+    return BigInt(val);
+  } catch {
+    return undefined;
+  }
+}
+
 function applyHeaderStyle(headerRow: ExcelJS.Row): void {
   headerRow.font = { bold: true, color: { argb: 'FFFFFF' }, size: 12, name: 'B Nazanin' };
   headerRow.fill = {
@@ -439,40 +456,48 @@ async function exportPropertiesRental(workbook: ExcelJS.Workbook, params: Export
   if (params.hasParking === 'true') where.hasParking = true;
   if (params.hasElevator === 'true') where.hasElevator = true;
 
-  // Numeric range filters
-  if (params.bedroomsMin || params.bedroomsMax) {
+  // Numeric range filters — safeIntParam: invalid input is skipped
+  const bedroomsMin = safeIntParam(params.bedroomsMin);
+  const bedroomsMax = safeIntParam(params.bedroomsMax);
+  if (bedroomsMin !== undefined || bedroomsMax !== undefined) {
     const bedWhere: Record<string, unknown> = {};
-    if (params.bedroomsMin) bedWhere.gte = parseInt(params.bedroomsMin);
-    if (params.bedroomsMax) bedWhere.lte = parseInt(params.bedroomsMax);
+    if (bedroomsMin !== undefined) bedWhere.gte = bedroomsMin;
+    if (bedroomsMax !== undefined) bedWhere.lte = bedroomsMax;
     where.bedrooms = bedWhere;
   }
-  if (params.areaMin || params.areaMax) {
+  const areaMin = safeIntParam(params.areaMin);
+  const areaMax = safeIntParam(params.areaMax);
+  if (areaMin !== undefined || areaMax !== undefined) {
     const areaWhere: Record<string, unknown> = {};
-    if (params.areaMin) areaWhere.gte = parseInt(params.areaMin);
-    if (params.areaMax) areaWhere.lte = parseInt(params.areaMax);
+    if (areaMin !== undefined) areaWhere.gte = areaMin;
+    if (areaMax !== undefined) areaWhere.lte = areaMax;
     where.buildingArea = areaWhere;
   }
 
   // Rental-specific filters via nested rentalInfo
-  const rentalWhere: Record<string, unknown> = {};
-  if (params.status) rentalWhere.fileStatus = params.status;
-
+  // FIX: where.rentalInfo must receive rentalNested (mortgage/rent ranges were
+  // previously built into rentalNested but then silently dropped).
   const rentalNested: Record<string, unknown> = {};
-  if (params.mortgageMin || params.mortgageMax) {
+  if (params.status) rentalNested.fileStatus = params.status;
+
+  const mortgageMin = safeBigIntParam(params.mortgageMin);
+  const mortgageMax = safeBigIntParam(params.mortgageMax);
+  if (mortgageMin !== undefined || mortgageMax !== undefined) {
     const mortWhere: Record<string, unknown> = {};
-    if (params.mortgageMin) mortWhere.gte = BigInt(params.mortgageMin);
-    if (params.mortgageMax) mortWhere.lte = BigInt(params.mortgageMax);
+    if (mortgageMin !== undefined) mortWhere.gte = mortgageMin;
+    if (mortgageMax !== undefined) mortWhere.lte = mortgageMax;
     rentalNested.mortgageAmount = mortWhere;
   }
-  if (params.rentMin || params.rentMax) {
+  const rentMin = safeBigIntParam(params.rentMin);
+  const rentMax = safeBigIntParam(params.rentMax);
+  if (rentMin !== undefined || rentMax !== undefined) {
     const rentWhere: Record<string, unknown> = {};
-    if (params.rentMin) rentWhere.gte = BigInt(params.rentMin);
-    if (params.rentMax) rentWhere.lte = BigInt(params.rentMax);
+    if (rentMin !== undefined) rentWhere.gte = rentMin;
+    if (rentMax !== undefined) rentWhere.lte = rentMax;
     rentalNested.rentAmount = rentWhere;
   }
 
-  if (Object.keys(rentalWhere).length > 0) rentalNested.fileStatus = rentalWhere.fileStatus;
-  if (Object.keys(rentalNested).length > 0) where.rentalInfo = rentalWhere;
+  if (Object.keys(rentalNested).length > 0) where.rentalInfo = rentalNested;
 
   const includeBase = {
     region: { select: { name: true } },
@@ -711,26 +736,32 @@ async function exportPropertiesSale(workbook: ExcelJS.Workbook, params: ExportPa
   if (params.hasParking === 'true') where.hasParking = true;
   if (params.hasElevator === 'true') where.hasElevator = true;
 
-  if (params.bedroomsMin || params.bedroomsMax) {
+  const bedroomsMin = safeIntParam(params.bedroomsMin);
+  const bedroomsMax = safeIntParam(params.bedroomsMax);
+  if (bedroomsMin !== undefined || bedroomsMax !== undefined) {
     const bedWhere: Record<string, unknown> = {};
-    if (params.bedroomsMin) bedWhere.gte = parseInt(params.bedroomsMin);
-    if (params.bedroomsMax) bedWhere.lte = parseInt(params.bedroomsMax);
+    if (bedroomsMin !== undefined) bedWhere.gte = bedroomsMin;
+    if (bedroomsMax !== undefined) bedWhere.lte = bedroomsMax;
     where.bedrooms = bedWhere;
   }
-  if (params.areaMin || params.areaMax) {
+  const areaMin = safeIntParam(params.areaMin);
+  const areaMax = safeIntParam(params.areaMax);
+  if (areaMin !== undefined || areaMax !== undefined) {
     const areaWhere: Record<string, unknown> = {};
-    if (params.areaMin) areaWhere.gte = parseInt(params.areaMin);
-    if (params.areaMax) areaWhere.lte = parseInt(params.areaMax);
+    if (areaMin !== undefined) areaWhere.gte = areaMin;
+    if (areaMax !== undefined) areaWhere.lte = areaMax;
     where.buildingArea = areaWhere;
   }
 
   // Sale-specific filters via nested saleInfo
   const saleNested: Record<string, unknown> = {};
   if (params.status) saleNested.fileStatus = params.status;
-  if (params.priceMin || params.priceMax) {
+  const priceMin = safeBigIntParam(params.priceMin);
+  const priceMax = safeBigIntParam(params.priceMax);
+  if (priceMin !== undefined || priceMax !== undefined) {
     const priceWhere: Record<string, unknown> = {};
-    if (params.priceMin) priceWhere.gte = BigInt(params.priceMin);
-    if (params.priceMax) priceWhere.lte = BigInt(params.priceMax);
+    if (priceMin !== undefined) priceWhere.gte = priceMin;
+    if (priceMax !== undefined) priceWhere.lte = priceMax;
     saleNested.totalPrice = priceWhere;
   }
   if (Object.keys(saleNested).length > 0) where.saleInfo = saleNested;
@@ -922,10 +953,12 @@ async function exportCustomers(workbook: ExcelJS.Workbook, params: ExportParams)
   if (params.active === 'true') where.isActive = true;
   if (params.regionId) where.regionId = params.regionId;
   if (params.role) where.roles = { some: { role: params.role } };
-  if (params.importanceMin || params.importanceMax) {
+  const importanceMin = safeIntParam(params.importanceMin);
+  const importanceMax = safeIntParam(params.importanceMax);
+  if (importanceMin !== undefined || importanceMax !== undefined) {
     const impWhere: Record<string, unknown> = {};
-    if (params.importanceMin) impWhere.gte = parseInt(params.importanceMin);
-    if (params.importanceMax) impWhere.lte = parseInt(params.importanceMax);
+    if (importanceMin !== undefined) impWhere.gte = importanceMin;
+    if (importanceMax !== undefined) impWhere.lte = importanceMax;
     where.importance = impWhere;
   }
   if (params.cooperationStatus) where.cooperationStatus = params.cooperationStatus;
@@ -1256,10 +1289,12 @@ async function exportRequirements(workbook: ExcelJS.Workbook, params: ExportPara
   if (params.regionId) {
     where.regions = { some: { regionId: params.regionId } };
   }
-  if (params.urgencyMin || params.urgencyMax) {
+  const urgencyMin = safeIntParam(params.urgencyMin);
+  const urgencyMax = safeIntParam(params.urgencyMax);
+  if (urgencyMin !== undefined || urgencyMax !== undefined) {
     const urgWhere: Record<string, unknown> = {};
-    if (params.urgencyMin) urgWhere.gte = parseInt(params.urgencyMin);
-    if (params.urgencyMax) urgWhere.lte = parseInt(params.urgencyMax);
+    if (urgencyMin !== undefined) urgWhere.gte = urgencyMin;
+    if (urgencyMax !== undefined) urgWhere.lte = urgencyMax;
     where.urgency = urgWhere;
   }
 
@@ -1539,10 +1574,10 @@ async function exportUrgentRequirements(workbook: ExcelJS.Workbook, params: Expo
   }
 
   // Also include requirements with near deadlines
-  if (params.deadlineNear) {
-    const days = parseInt(params.deadlineNear);
+  const deadlineDays = safeIntParam(params.deadlineNear);
+  if (deadlineDays !== undefined) {
     const futureDate = new Date();
-    futureDate.setDate(futureDate.getDate() + days);
+    futureDate.setDate(futureDate.getDate() + deadlineDays);
     where.OR = [
       { urgency: { gte: 3 } },
       { deadline: { lte: futureDate, not: null } },
@@ -1725,10 +1760,10 @@ async function exportContracts(workbook: ExcelJS.Workbook, params: ExportParams)
     where.id = { in: params.ids };
   }
   if (params.contractStatus) where.status = params.contractStatus;
-  if (params.nearEndMonths) {
-    const months = parseInt(params.nearEndMonths);
+  const nearEndMonths = safeIntParam(params.nearEndMonths);
+  if (nearEndMonths !== undefined) {
     const futureDate = new Date();
-    futureDate.setMonth(futureDate.getMonth() + months);
+    futureDate.setMonth(futureDate.getMonth() + nearEndMonths);
     where.endDate = { lte: futureDate };
     where.status = { in: ['ACTIVE', 'NEAR_END'] };
   }
@@ -1888,8 +1923,8 @@ async function exportDeadlines(workbook: ExcelJS.Workbook, params: ExportParams)
     where.id = { in: params.ids };
   }
 
-  // Default: contracts ending within 3 months
-  const months = params.nearEndMonths ? parseInt(params.nearEndMonths) : 3;
+  // Default: contracts ending within 3 months (invalid input falls back to 3)
+  const months = safeIntParam(params.nearEndMonths) ?? 3;
   const futureDate = new Date();
   futureDate.setMonth(futureDate.getMonth() + months);
   where.endDate = { lte: futureDate };
@@ -2301,16 +2336,20 @@ async function exportFilteredResults(workbook: ExcelJS.Workbook, params: ExportP
   if (params.hasParking === 'true') where.hasParking = true;
   if (params.hasElevator === 'true') where.hasElevator = true;
 
-  if (params.bedroomsMin || params.bedroomsMax) {
+  const bedroomsMin = safeIntParam(params.bedroomsMin);
+  const bedroomsMax = safeIntParam(params.bedroomsMax);
+  if (bedroomsMin !== undefined || bedroomsMax !== undefined) {
     const bedWhere: Record<string, unknown> = {};
-    if (params.bedroomsMin) bedWhere.gte = parseInt(params.bedroomsMin);
-    if (params.bedroomsMax) bedWhere.lte = parseInt(params.bedroomsMax);
+    if (bedroomsMin !== undefined) bedWhere.gte = bedroomsMin;
+    if (bedroomsMax !== undefined) bedWhere.lte = bedroomsMax;
     where.bedrooms = bedWhere;
   }
-  if (params.areaMin || params.areaMax) {
+  const areaMin = safeIntParam(params.areaMin);
+  const areaMax = safeIntParam(params.areaMax);
+  if (areaMin !== undefined || areaMax !== undefined) {
     const areaWhere: Record<string, unknown> = {};
-    if (params.areaMin) areaWhere.gte = parseInt(params.areaMin);
-    if (params.areaMax) areaWhere.lte = parseInt(params.areaMax);
+    if (areaMin !== undefined) areaWhere.gte = areaMin;
+    if (areaMax !== undefined) areaWhere.lte = areaMax;
     where.buildingArea = areaWhere;
   }
 

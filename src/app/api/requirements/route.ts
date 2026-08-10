@@ -18,6 +18,7 @@ import {
   validateStringLength,
   validateRange,
   validateMinMax,
+  safeParseInt,
 } from '@/lib/api-helpers';
 import { NextRequest, NextResponse } from 'next/server';
 import { createLogger } from '@/lib/logger';
@@ -80,10 +81,10 @@ export async function GET(request: NextRequest) {
       where.consultantId = consultantId;
     }
 
-    // Urgency filter
-    const minUrgency = params.get('minUrgency');
-    if (minUrgency) {
-      where.urgency = { gte: parseInt(minUrgency) };
+    // Urgency filter — safeParseInt: invalid input is skipped, never NaN (500)
+    const minUrgency = safeParseInt(params.get('minUrgency'));
+    if (minUrgency !== undefined) {
+      where.urgency = { gte: minUrgency };
     }
 
     // Search query with searchBy support
@@ -125,13 +126,14 @@ export async function GET(request: NextRequest) {
     }
 
     // Area range filters — requirement.maxArea >= minFilter AND requirement.minArea <= maxFilter
-    const minArea = params.get('minArea');
-    if (minArea) {
-      where.maxArea = { gte: parseInt(minArea) };
+    // safeParseInt: invalid input is skipped, never NaN (500)
+    const minArea = safeParseInt(params.get('minArea'));
+    if (minArea !== undefined) {
+      where.maxArea = { gte: minArea };
     }
-    const maxArea = params.get('maxArea');
-    if (maxArea) {
-      where.minArea = { lte: parseInt(maxArea) };
+    const maxArea = safeParseInt(params.get('maxArea'));
+    if (maxArea !== undefined) {
+      where.minArea = { lte: maxArea };
     }
 
     // Budget range filters — apply to the correct budget fields based on requirementType
@@ -179,11 +181,10 @@ export async function GET(request: NextRequest) {
     }
 
     // Bedroom filter
-    const bedrooms = params.get('bedrooms');
-    if (bedrooms) {
-      const b = parseInt(bedrooms);
-      where.minBedrooms = { lte: b };
-      where.maxBedrooms = { gte: b };
+    const bedrooms = safeParseInt(params.get('bedrooms'));
+    if (bedrooms !== undefined) {
+      where.minBedrooms = { lte: bedrooms };
+      where.maxBedrooms = { gte: bedrooms };
     }
 
     const [requirements, total] = await Promise.all([

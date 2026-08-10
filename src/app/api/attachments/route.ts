@@ -6,9 +6,15 @@ import path from 'path';
 import { createLogger } from '@/lib/logger';
 const log = createLogger('Attachments');
 
-// Use a project-relative path so uploads work on any machine (dev, VPS, Docker).
-// The previous hard-coded /home/z/my-project/... path only existed on the original sandbox.
-const UPLOADS_DIR = path.join(process.cwd(), 'public', 'uploads');
+// Uploads live OUTSIDE the build so `next build` / standalone rebuilds never
+// wipe user files. Prefer the UPLOADS_DIR env var (VPS/Docker must set it to a
+// stable absolute path, e.g. /var/data/amlak-crm/uploads). The default
+// <cwd>/data/uploads keeps dev and test runs deterministic; files are served
+// through the /uploads -> /api/uploads rewrite (see next.config.ts), not as
+// static public/ assets.
+const UPLOADS_DIR = process.env.UPLOADS_DIR
+  ? path.resolve(process.env.UPLOADS_DIR)
+  : path.join(process.cwd(), 'data', 'uploads');
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 const ALLOWED_TYPES = [
   'image/jpeg',

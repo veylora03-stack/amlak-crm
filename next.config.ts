@@ -28,6 +28,17 @@ const nextConfig: NextConfig = {
      The SPA is a single-page app that loads on /, and the client-side router
      handles navigation. API routes are handled by their own route handlers. */
 
+  /* ── Uploads — serve files from the stable UPLOADS_DIR (outside the build) ──
+     Uploaded files are stored in <repo>/data/uploads (or $UPLOADS_DIR) instead of
+     public/uploads, so rebuilds never wipe them. The DB keeps the old
+     /uploads/<name> URLs, so this rewrite maps them to the streaming route. */
+  rewrites: async () => [
+    {
+      source: '/uploads/:path*',
+      destination: '/api/uploads/:path*',
+    },
+  ],
+
   /* ── Security headers — now handled by middleware.ts (Edge Runtime) ──
      CSP, CORS, CSRF, and other security headers are set in middleware
      to ensure they apply consistently to all API routes with proper

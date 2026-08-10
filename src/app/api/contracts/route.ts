@@ -15,6 +15,7 @@ import {
   parseRequestBody,
   validateActiveFK,
   validateEnum,
+  safeParseInt,
 } from '@/lib/api-helpers';
 import { NextRequest, NextResponse } from 'next/server';
 import { createLogger } from '@/lib/logger';
@@ -111,11 +112,11 @@ export async function GET(request: NextRequest) {
     }
 
     // NEAR END FIX: properly combine status + nearEndMonths filters with AND logic
-    const nearEndMonths = params.get('nearEndMonths');
-    if (nearEndMonths) {
-      const monthsNum = parseInt(nearEndMonths);
+    // safeParseInt: invalid input is skipped, never NaN (which would corrupt the date)
+    const nearEndMonths = safeParseInt(params.get('nearEndMonths'));
+    if (nearEndMonths !== undefined) {
       const futureDate = new Date();
-      futureDate.setMonth(futureDate.getMonth() + monthsNum);
+      futureDate.setMonth(futureDate.getMonth() + nearEndMonths);
 
       // Build the nearEnd conditions: endDate <= future AND status in [ACTIVE, NEAR_END]
       const nearEndFilter = {

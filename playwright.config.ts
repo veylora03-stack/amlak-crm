@@ -115,6 +115,8 @@ export default defineConfig({
       DATABASE_URL:
         process.env.DATABASE_URL ??
         `file:${path.resolve(__dirname, 'db/e2e-test.db').replace(/\\/g, '/')}`,
+      // Uploads go to a stable path outside the build (matching production).
+      UPLOADS_DIR: path.resolve(__dirname, 'data/uploads'),
     },
     port: 3000,
     timeout: 120_000,
