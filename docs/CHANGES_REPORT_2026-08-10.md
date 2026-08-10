@@ -10,7 +10,7 @@
 4. **تست E2E با Playwright برای داشبورد فروش و قیف فروش** — ۴ تست (دسکتاپ + موبایل) که سناریوی دقیق کرش قبلی را پوشش میدهند.
 5. **انتشار سورس تمیز در گیتهاب** — کامیت واحد `50ff034` جایگزین ریپوی zip-only شد (فایلهای حساس خارج از کامیت).
 
-**نتیجه نهایی:** `vitest` ۳۶۳/۳۶۳، `eslint` ۰ خطا، `tsc` بدون خطا، Playwright e2e ۴/۴ پاس.
+**نتیجه نهایی:** `vitest` ۳۶۳/۳۶۳، `eslint` ۰ خطا، `tsc` بدون خطا، Playwright e2e ۶/۶ پاس (علیه build پروداکشن).
 
 ---
 
@@ -166,6 +166,12 @@ server: {
 #### ۷.۵ `tests/e2e/module-smoke.spec.ts` — **ایجاد** 🎭
 تست دود که در همهی ۲۴ ماژول منو قدم میزند و هر ۷ دیالوگ quick-add را باز میکند (دسکتاپ) و برای هر ماژول page error، console error و درخواست API ناموفق جمع میکند — دسکتاپ + موبایل (روی موبایل quick-add چون در هدر دسکتاپی است skip میشود).
 
+#### ۷.۶ `next.config.ts` — رفع بلاک شدن dev resources برای کلاینتهای cross-origin 🐛
+**مشکل:** Next.js 16 بهصورت پیشفرض درخواستهای cross-origin به منابع dev (`/_next/webpack-hmr`، فونتها) را مسدود میکند — وبویوی پیشنمایش (و هر کلاینت پروکسیشده) بدون این منابع، SPA هرگز hydrate نمیشد (صفحه فقط اسکلتون SSR نشان میداد).
+**فیکس:** `allowedDevOrigins: ["localhost", "127.0.0.1"]` در `next.config.ts` (فقط dev).
+
+**تأیید نهایی با پیشنمایش زنده:** هر ۲۴ ماژول منو (داشبورد، داشبورد فروش با قیف، لیدها، پایپلاین با کانبان ۸ معامله، معاملات، وظایف، فعالیتها، املاک اجاره/فروش، مشتریان/دیوار/داخلی، درخواستها، پیشنهادهای ملک، قراردادها، سررسید، پیگیریها، مناطق، گزارشها، خروجیها، کاربران، تنظیمات، بایگانی، لاگ فعالیتها) رندر شدند + یک جریان واقعی end-to-end (ساخت لید از UI → `POST /api/leads 201` → دیدهشدن در DB) + ۰ خطای کنسول.
+
 **تأیید API (CRUD مستقیم با curl روی DB تستی):** login، regions، customers (POST/GET/PUT/DELETE)، leads (POST/status/DELETE)، properties (POST/GET/DELETE)، tasks (POST/complete/DELETE)، settings (PUT + restore)، notifications، search، audit-logs، users، dashboard، sales-dashboard، excel export (فایل xlsx معتبر)، backups (VACUUM INTO + DELETE) — همه 200/201. موارد 400 اولیه همگی خطای payload تست بودند (dedupe تلفن/نام، نام فیلدها)، نه باگ؛ Persian خام در URL هم 400 استاندارد llhttp است (مرورگرها encode میکنند).
 
 ---
@@ -179,6 +185,7 @@ server: {
 | `npx tsc --noEmit` | ✅ بدون خطا |
 | `npx playwright test` (e2e اصلی) | ✅ ۴/۴ (desktop + mobile) |
 | `npx playwright test` (module-smoke) | ✅ ۲/۲ — ۲۴ ماژول + ۷ دیالوگ، بدون خطا |
+| `npx playwright test` (علیه build پروداکشن، پس از فیکس `E2E_TEST`) | ✅ ۶/۶ — sales-dashboard + module-smoke، دسکتاپ و موبایل |
 | `GET /api/auth` + `/api/sales-dashboard` (curl) | ✅ 200 — login موفق، `mustChangePassword: false`، دادهی کامل funnel |
 
 ---
@@ -233,4 +240,9 @@ src/lib/db.ts                                      (هشدار: فقط فرم in
 src/app/icon.svg                                   (ایجاد — favicon)
 tests/e2e/module-smoke.spec.ts                     (ایجاد — قدم زدن در همهی ماژولها)
 docs/CHANGES_REPORT_2026-08-10.md         (این گزارش)
+next.config.ts                              (allowedDevOrigins برای پریویو)
+src/proxy.ts                                (فیکس E2E_TEST در پروداکشن)
+.github/workflows/ci.yml                    (ایجاد — CI کامل)
+db/.gitkeep                                 (ایجاد — حفظ پوشه‌ی db در git)
+playwright.config.ts                        (channel: chrome در لوکال، chromium در CI)
 ```

@@ -101,7 +101,8 @@ test('every CRM module and quick-add dialog renders without errors', async ({ pa
       }
       await navButton.click();
       // Section swap animation + lazy chunk + first API round-trip
-      await page.waitForSelector(`[data-section="${id}"]`, { timeout: 15_000 });
+      // (generous timeout: dev server compiles lazy chunks on first request)
+      await page.waitForSelector(`[data-section="${id}"]`, { timeout: 30_000 });
       await page.waitForTimeout(2_000);
     } catch (err) {
       failed.push(`${label} — ناوبری/رندر: ${err instanceof Error ? err.message.slice(0, 140) : err}`);

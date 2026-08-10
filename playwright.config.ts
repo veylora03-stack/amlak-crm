@@ -1,6 +1,11 @@
 import path from 'path';
 import { defineConfig, devices } from '@playwright/test';
 
+// Locally prefer the system-installed Chrome (avoids downloading Chrome for
+// Testing, which is blocked on some networks); on CI use Playwright's bundled
+// Chromium (installed via `npx playwright install --with-deps chromium`).
+const browserChannel = process.env.CI ? undefined : 'chrome';
+
 /**
  * Playwright E2E Configuration for CRM v1.1
  * - Runs on production build
@@ -24,8 +29,8 @@ export default defineConfig({
     timeout: 10_000,
   },
 
-  // Full timeout for the entire test run
-  globalTimeout: 600_000,
+  // Full timeout for the entire test run (generous — CI runners are slower)
+  globalTimeout: 900_000,
 
   // Fail build on CI if you accidentally left test.only
   forbidOnly: !!process.env.CI,
@@ -74,8 +79,7 @@ export default defineConfig({
       name: 'desktop-chrome',
       use: {
         ...devices['Desktop Chrome'],
-        // Use the system-installed Chrome (avoids downloading Chrome for Testing)
-        channel: 'chrome',
+        channel: browserChannel,
         viewport: { width: 1440, height: 900 },
       },
     },
@@ -83,7 +87,7 @@ export default defineConfig({
       name: 'mobile-chrome',
       use: {
         // Mobile Chrome emulation (Pixel 5 viewport) — avoids WebKit dependency
-        channel: 'chrome',
+        channel: browserChannel,
         viewport: { width: 393, height: 851 },
         userAgent: 'Mozilla/5.0 (Linux; Android 13; Pixel 5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
         hasTouch: true,

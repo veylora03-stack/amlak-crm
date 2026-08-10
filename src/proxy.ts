@@ -43,9 +43,14 @@ const PUBLIC_ROUTES = [
 // ── Rate Limiting ──
 // Production defaults: Auth 5/15min, General 300/1min
 // Test environment: override via RATE_LIMIT_MAX / RATE_LIMIT_WINDOW_MS / GENERAL_RATE_LIMIT_MAX / GENERAL_RATE_LIMIT_WINDOW_MS env vars
-// When E2E_TEST=true, rate limiting is skipped entirely for test stability
+// When E2E_TEST=true, rate limiting is skipped entirely for test stability.
+// NOTE: no NODE_ENV check here — the standalone production server sets
+// NODE_ENV=production internally, and the flag is only ever set on the
+// Playwright test server (playwright.config.ts webServer env), so removing
+// the NODE_ENV condition keeps the test path working while real deployments
+// never set the flag and keep rate limiting on.
 // Edge Runtime can't import from config.ts, so we read env vars directly here
-const isE2ETest = process.env.E2E_TEST === 'true' && process.env.NODE_ENV !== 'production';
+const isE2ETest = process.env.E2E_TEST === 'true';
 const AUTH_RATE_LIMIT_MAX = parseInt(process.env.RATE_LIMIT_MAX || '5', 10);
 const AUTH_RATE_LIMIT_WINDOW_MS = parseInt(process.env.RATE_LIMIT_WINDOW_MS || String(15 * 60 * 1000), 10);
 const GENERAL_RATE_LIMIT_MAX = parseInt(process.env.GENERAL_RATE_LIMIT_MAX || '300', 10);

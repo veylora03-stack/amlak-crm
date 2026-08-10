@@ -8,6 +8,12 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
 
+  /* ── Dev-origin protection (Next 16) ──
+     Allow local loopback origins in dev, otherwise Next blocks the webpack-HMR
+     socket and font requests for clients that report a cross-origin Origin
+     (e.g. a proxied preview webview), leaving the SPA unhydrated. Dev-only. */
+  allowedDevOrigins: ["localhost", "127.0.0.1"],
+
   /* ── TypeScript ── */
   typescript: {
     ignoreBuildErrors: false,

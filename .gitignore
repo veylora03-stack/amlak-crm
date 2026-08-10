@@ -42,7 +42,8 @@ cookies.txt
 *.log
 
 # Databases & backups (contain customer PII)
-/db/
+/db/*
+!/db/.gitkeep
 /backups/
 
 # User-uploaded files & screenshots
