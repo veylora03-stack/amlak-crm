@@ -5,7 +5,7 @@
  * Uses the correct Prisma schema fields.
  */
 
-import { PrismaClient, UserRole, LeadSource, LeadStatus, DealStage, ActivityType, TaskStatus, TaskPriority, CustomerSource, PropertyType, RentalFileStatus } from '@prisma/client';
+import { PrismaClient, UserRole, LeadSource, LeadStatus, DealStage, ActivityType, TaskStatus, TaskPriority, CustomerSource, PropertyType, RentalFileStatus, SaleFileStatus, ContractStatus, PaymentMethod, RequirementType, RequirementStatus, NotificationType, ContactType } from '@prisma/client';
 import { hash } from 'bcryptjs';
 
 const prisma = new PrismaClient();
@@ -91,7 +91,7 @@ async function main() {
     prisma.customer.create({ data: { code: 'CU-002', firstName: 'زهرا', lastName: 'احمدی', fullName: 'زهرا احمدی', phonePrimary: '09137654321', source: { create: { source: CustomerSource.WEBSITE } }, createdById: manager.id } }),
     prisma.customer.create({ data: { code: 'CU-003', firstName: 'علی', lastName: 'حسینی', fullName: 'علی حسینی', phonePrimary: '09131112233', source: { create: { source: CustomerSource.CUSTOMER_REFERRAL } }, createdById: consultant.id } }),
     prisma.customer.create({ data: { code: 'CU-004', firstName: 'مریم', lastName: 'کریمی', fullName: 'مریم کریمی', phonePrimary: '09134445566', source: { create: { source: CustomerSource.DIVAR } }, createdById: consultant.id } }),
-    prisma.customer.create({ data: { code: 'CU-005', firstName: 'حسین', lastName: 'رضایی', fullName: 'حسین رضایی', phonePrimary: '09137778899', source: { create: { source: CustomerSource.SOCIAL_MEDIA } }, createdById: manager.id } }),
+    prisma.customer.create({ data: { code: 'CU-005', firstName: 'حسین', lastName: 'رضایی', fullName: 'حسین رضایی', phonePrimary: '09137778899', source: { create: { source: CustomerSource.IN_PERSON } }, createdById: manager.id } }),
   ]);
 
   console.log('  ✅ Customers created');
@@ -111,6 +111,8 @@ async function main() {
         totalFloors: 6,
         bedrooms: 2,
         yearBuilt: 1398,
+        hasParking: true,
+        hasElevator: true,
         createdById: admin.id,
         rentalInfo: { create: { mortgageAmount: 5000000000n, rentAmount: 15000000n, fileStatus: RentalFileStatus.AVAILABLE } },
       },
@@ -120,6 +122,7 @@ async function main() {
         code: 'PR-002',
         title: 'ویلای منظریه ۳۰۰ متر',
         propertyType: PropertyType.VILLA,
+        listingType: 'sale',
         address: 'اصفهان، منظریه، منظریه شمالی',
         regionId: region2.id,
         neighborhoodId: n3.id,
@@ -128,8 +131,10 @@ async function main() {
         totalFloors: 2,
         bedrooms: 4,
         yearBuilt: 1395,
+        hasParking: true,
+        hasBalcony: true,
         createdById: manager.id,
-        rentalInfo: { create: { mortgageAmount: 15000000000n, rentAmount: 40000000n, fileStatus: RentalFileStatus.AVAILABLE } },
+        saleInfo: { create: { totalPrice: 16000000000n, pricePerSqm: 53000000n, fileStatus: SaleFileStatus.AVAILABLE } },
       },
     }),
     prisma.property.create({
@@ -164,7 +169,7 @@ async function main() {
       data: { code: 'LD-003', firstName: 'محمد', lastName: 'عباسی', fullName: 'محمد عباسی', phonePrimary: '09138889900', source: LeadSource.DIVAR, status: LeadStatus.QUALIFIED, score: 70, estimatedValue: 12000000000n, assignedUserId: consultant.id, regionId: region1.id },
     }),
     prisma.lead.create({
-      data: { code: 'LD-004', firstName: 'نازنین', lastName: 'صادقی', fullName: 'نازنین صادقی', phonePrimary: '09131112233', email: 'nazanin@example.com', source: LeadSource.SOCIAL_MEDIA, status: LeadStatus.PROPOSAL_SENT, score: 80, estimatedValue: 15000000000n, assignedUserId: consultant.id, regionId: region2.id },
+      data: { code: 'LD-004', firstName: 'نازنین', lastName: 'صادقی', fullName: 'نازنین صادقی', phonePrimary: '09131112233', email: 'nazanin@example.com', source: LeadSource.SOCIAL_MEDIA, status: LeadStatus.NEGOTIATION, score: 80, estimatedValue: 15000000000n, assignedUserId: consultant.id, regionId: region2.id },
     }),
     prisma.lead.create({
       data: { code: 'LD-005', firstName: 'امیر', lastName: 'جعفری', fullName: 'امیر جعفری', phonePrimary: '09134445566', source: LeadSource.DIRECT_CALL, status: LeadStatus.NEGOTIATION, score: 85, estimatedValue: 10000000000n, assignedUserId: consultant.id, regionId: region1.id },
@@ -321,6 +326,149 @@ async function main() {
 
   console.log('  ✅ Tasks created');
 
+  // ── Extra regions & neighborhoods (more filter options) ──
+  const region3 = await prisma.region.create({ data: { name: 'ملک‌شهر', city: 'اصفهان' } });
+  const region4 = await prisma.region.create({ data: { name: 'خیابان نظر', city: 'اصفهان' } });
+  const n4 = await prisma.neighborhood.create({ data: { name: 'ملک‌شهر فاز ۲', regionId: region3.id } });
+  const n5 = await prisma.neighborhood.create({ data: { name: 'نظر غربی', regionId: region4.id } });
+
+  console.log('  ✅ Extra regions & neighborhoods created');
+
+  // ── Divar & internal customer profiles (مشتریان دیوار / داخلی) ──
+  const divarCustomer1 = await prisma.customer.create({
+    data: { code: 'CU-006', firstName: 'سارا', lastName: 'محمدی', fullName: 'سارا محمدی', phonePrimary: '09136667788', source: { create: { source: CustomerSource.DIVAR } }, createdById: consultant.id,
+      divarInfo: { create: { divarAdCode: 'V-88231', divarAdTitle: 'اجاره آپارتمان ۹۰ متری ملک‌شهر', entryDate: new Date(now.getTime() - 2 * 86400000), contacted: false, smsSent: true, firstContactMethod: 'پیامک', cooperationType: 'اجاره', consultantId: consultant.id, nextFollowUpDate: tomorrow } } },
+  });
+  const divarCustomer2 = await prisma.customer.create({
+    data: { code: 'CU-007', firstName: 'امید', lastName: 'کاظمی', fullName: 'امید کاظمی', phonePrimary: '09133334455', source: { create: { source: CustomerSource.DIVAR } }, createdById: consultant.id,
+      divarInfo: { create: { divarAdCode: 'V-77210', divarAdTitle: 'فروش ویلای منظریه', entryDate: new Date(now.getTime() - 7 * 86400000), contacted: true, smsSent: true, firstContactMethod: 'تماس تلفنی', cooperationOffered: true, cooperationResult: 'پذیرفت', cooperationType: 'فروش', consultantId: consultant.id } } },
+  });
+  await prisma.customer.update({
+    where: { id: customers[4].id },
+    data: { internalInfo: { create: { visitReason: 'مشاوره خرید آپارتمان', visitResult: 'معرفی ۲ ملک، پیگیری بعدی', visitDate: new Date(now.getTime() - 3 * 86400000), nextFollowUpDate: tomorrow, consultantId: manager.id } } },
+  });
+  console.log('  ✅ Divar & internal customers created');
+
+  // ── Rental Contracts (قراردادهای اجاره) ──
+  const day = 86400000;
+  const contracts = await Promise.all([
+    prisma.rentalContract.create({
+      data: { code: 'CT-001', propertyId: properties[0].id, landlordId: customers[3].id, tenantId: customers[0].id, consultantId: consultant.id, createdById: admin.id,
+        startDate: new Date(now.getTime() - 300 * day), endDate: new Date(now.getTime() + 60 * day), durationMonths: 12,
+        mortgageAmount: 5000000000n, rentAmount: 15000000n, paymentMethod: PaymentMethod.BANK_TRANSFER,
+        conditions: 'ودیعه ۵۰۰ میلیون، اجاره ماهانه ۱۵ میلیون', status: ContractStatus.ACTIVE } }),
+    prisma.rentalContract.create({
+      data: { code: 'CT-002', propertyId: properties[1].id, landlordId: customers[2].id, tenantId: customers[1].id, consultantId: consultant.id, createdById: manager.id,
+        startDate: new Date(now.getTime() - 120 * day), endDate: new Date(now.getTime() + 300 * day), durationMonths: 12,
+        mortgageAmount: 15000000000n, rentAmount: 40000000n, paymentMethod: PaymentMethod.CASH,
+        conditions: 'ودیعه ۱٫۵ میلیارد، اجاره ۴۰ میلیون', status: ContractStatus.ACTIVE } }),
+    prisma.rentalContract.create({
+      data: { code: 'CT-003', propertyId: properties[2].id, landlordId: customers[0].id, tenantId: customers[4].id, consultantId: consultant.id, createdById: consultant.id,
+        startDate: new Date(now.getTime() - 340 * day), endDate: new Date(now.getTime() + 10 * day), durationMonths: 12,
+        mortgageAmount: 8000000000n, rentAmount: 25000000n, paymentMethod: PaymentMethod.CHECK,
+        conditions: 'در حال مذاکره برای تمدید', status: ContractStatus.NEAR_END } }),
+    prisma.rentalContract.create({
+      data: { code: 'CT-004', propertyId: properties[0].id, landlordId: customers[3].id, tenantId: customers[2].id, consultantId: consultant.id, createdById: admin.id,
+        startDate: new Date(now.getTime() - 400 * day), endDate: new Date(now.getTime() - 5 * day), durationMonths: 12,
+        mortgageAmount: 4000000000n, rentAmount: 12000000n, paymentMethod: PaymentMethod.BANK_TRANSFER,
+        conditions: 'مستأجر تخلیه کرد', status: ContractStatus.EXPIRED } }),
+    prisma.rentalContract.create({
+      data: { code: 'CT-005', propertyId: properties[1].id, landlordId: customers[2].id, tenantId: customers[4].id, consultantId: manager.id, createdById: manager.id,
+        startDate: new Date(now.getTime() - 200 * day), endDate: new Date(now.getTime() + 150 * day), durationMonths: 12,
+        mortgageAmount: 16000000000n, rentAmount: 42000000n, paymentMethod: PaymentMethod.CARD,
+        conditions: 'تمدید شد — افزایش ۵٪ اجاره', status: ContractStatus.EXTENDED, isExtended: true } }),
+  ]);
+
+  // ── Follow-ups (پیگیری‌ها) ──
+  const followups = await Promise.all([
+    prisma.followUp.create({ data: { customerId: customers[0].id, type: 'CALL', description: 'تماس برای تمدید قرارداد CT-001', dueDate: new Date(now.getTime() + 2 * 3600000), completed: false, userId: consultant.id } }),
+    prisma.followUp.create({ data: { customerId: customers[1].id, type: 'MEETING', description: 'جلسه بررسی ملک جدید', dueDate: tomorrow, completed: false, userId: consultant.id } }),
+    prisma.followUp.create({ data: { customerId: customers[2].id, type: 'CALL', description: 'پیگیری درخواست خرید REQ-002', dueDate: yesterday, completed: false, userId: consultant.id } }),
+    prisma.followUp.create({ data: { customerId: customers[3].id, type: 'SMS', description: 'پیامک مناسبت‌ها', dueDate: new Date(now.getTime() - 2 * day), completed: true, completedAt: new Date(now.getTime() - 2 * day + 3600000), userId: manager.id } }),
+    prisma.followUp.create({ data: { contractId: contracts[2].id, customerId: customers[4].id, type: 'CALL', description: 'تماس با موجر برای تمدید CT-003', dueDate: new Date(now.getTime() + 2 * day), completed: false, contactedPerson: 'موجر', wasAnswered: true, callResult: 'در حال بررسی', userId: consultant.id } }),
+    prisma.followUp.create({ data: { customerId: customers[4].id, type: 'CALL', description: 'پیگیری عادی', dueDate: new Date(now.getTime() + 7 * day), completed: false, userId: manager.id } }),
+  ]);
+
+  // ── Requirements (درخواست‌های مشتریان) ──
+  const requirements = await Promise.all([
+    prisma.customerRequirement.create({
+      data: { code: 'REQ-001', customerId: customers[1].id, requirementType: RequirementType.RENT, propertyType: PropertyType.APARTMENT,
+        minArea: 100, maxArea: 150, minBedrooms: 2, maxBedrooms: 3, minMortgage: 0n, maxMortgage: 5000000000n, maxRent: 20000000n,
+        parkingRequired: true, elevatorRequired: true, urgency: 5, deadline: new Date(now.getTime() + 5 * day), deadlineReason: 'مهلت نقل مکان',
+        status: RequirementStatus.NEW, consultantId: consultant.id,
+        regions: { create: [{ regionId: region1.id }] }, neighborhoods: { create: [{ neighborhoodId: n1.id }] } } }),
+    prisma.customerRequirement.create({
+      data: { code: 'REQ-002', customerId: customers[2].id, requirementType: RequirementType.BUY, propertyType: PropertyType.VILLA,
+        minArea: 200, maxArea: 350, minBedrooms: 3, maxBedrooms: 5, maxBuyBudget: 20000000000n,
+        parkingRequired: true, elevatorRequired: false, balconyRequired: true, urgency: 8, deadline: new Date(now.getTime() - 2 * day), deadlineReason: 'تصمیم به خرید تا پایان ماه',
+        status: RequirementStatus.UNDER_REVIEW, consultantId: consultant.id,
+        regions: { create: [{ regionId: region2.id }] }, neighborhoods: { create: [{ neighborhoodId: n3.id }] } } }),
+    prisma.customerRequirement.create({
+      data: { code: 'REQ-003', customerId: customers[0].id, requirementType: RequirementType.RENT, propertyType: PropertyType.APARTMENT,
+        minArea: 60, maxArea: 100, minBedrooms: 1, maxBedrooms: 2, maxMortgage: 8000000000n, maxRent: 30000000n,
+        parkingRequired: true, urgency: 2, deadline: new Date(now.getTime() + 30 * day),
+        status: RequirementStatus.MATCH_FOUND, consultantId: consultant.id,
+        regions: { create: [{ regionId: region1.id }] }, neighborhoods: { create: [{ neighborhoodId: n2.id }] },
+        requiredAmenities: { create: [{ amenity: 'پارکینگ' }, { amenity: 'آسانسور' }] } } }),
+  ]);
+
+  // ── Property matches (پیشنهادهای ملک) ──
+  await prisma.propertyMatch.createMany({
+    data: [
+      { requirementId: requirements[0].id, propertyId: properties[0].id, matchScore: 92, matchedCriteria: 'متراژ، خواب، منطقه', status: 'proposed' },
+      { requirementId: requirements[1].id, propertyId: properties[1].id, matchScore: 88, matchedCriteria: 'ویلا، متراژ، منطقه', status: 'proposed' },
+      { requirementId: requirements[2].id, propertyId: properties[0].id, matchScore: 85, matchedCriteria: 'متراژ، رهن', status: 'proposed' },
+      { requirementId: requirements[2].id, propertyId: properties[2].id, matchScore: 70, matchedCriteria: 'منطقه، رهن', unmatchedCriteria: 'متراژ', status: 'proposed' },
+    ],
+  });
+
+  // ── Contact logs (لاگ تماس‌ها) ──
+  await prisma.contactLog.createMany({
+    data: [
+      { customerId: customers[0].id, date: new Date(now.getTime() - 3 * day), contactType: ContactType.OUTBOUND_CALL, answered: true, contactedPerson: 'رضا محمدی', summary: 'علاقه‌مند به تمدید قرارداد', nextFollowUpDate: tomorrow, userId: consultant.id },
+      { customerId: customers[1].id, date: new Date(now.getTime() - 1 * day), contactType: ContactType.INBOUND_CALL, answered: true, contactedPerson: 'زهرا احمدی', summary: 'درخواست بازدید ملک', result: 'بازدید پنجشنبه', nextFollowUpDate: tomorrow, userId: consultant.id },
+      { customerId: customers[2].id, date: new Date(now.getTime() - 2 * day), contactType: ContactType.SMS, answered: false, summary: 'ارسال لیست املاک جدید', userId: manager.id },
+      { customerId: customers[3].id, date: new Date(now.getTime() - 5 * day), contactType: ContactType.IN_PERSON, answered: true, contactedPerson: 'مریم کریمی', summary: 'جلسه حضوری، بررسی ودیعه', nextAction: 'ارسال پیش‌قرارداد', userId: consultant.id },
+    ],
+  });
+
+  // ── Notifications (اعلان‌ها) ──
+  await prisma.notification.createMany({
+    data: [
+      { userId: consultant.id, type: NotificationType.CONTRACT_NEAR_END, title: 'سررسید قرارداد CT-003', message: 'قرارداد مغازه چهارباغ تا ۱۰ روز دیگر به پایان می‌رسد', relatedId: contracts[2].id, isRead: false },
+      { userId: consultant.id, type: NotificationType.FOLLOWUP_TODAY, title: 'پیگیری امروز', message: 'تماس با رضا محمدی برای تمدید قرارداد', relatedId: followups[0].id, isRead: false },
+      { userId: consultant.id, type: NotificationType.PROPERTY_MATCHED, title: 'ملک جدید برای REQ-003', message: '۲ ملک با درخواست رضا محمدی تطبیق داده شد', relatedId: requirements[2].id, isRead: false },
+      { userId: consultant.id, type: NotificationType.REQUEST_NEAR_DEADLINE, title: 'مهلت REQ-002 گذشته', message: 'مهلت درخواست خرید علی حسینی گذشته است', relatedId: requirements[1].id, isRead: true },
+      { userId: admin.id, type: NotificationType.CONTRACT_NEAR_END, title: 'سررسید قرارداد CT-003', message: 'قرارداد مغازه چهارباغ نزدیک به پایان است', relatedId: contracts[2].id, isRead: false },
+      { userId: admin.id, type: NotificationType.FOLLOWUP_TODAY, title: 'پیگیری امروز', message: '۲ پیگیری برای امروز برنامه‌ریزی شده', isRead: true },
+      { userId: manager.id, type: NotificationType.FOLLOWUP_OVERDUE, title: 'پیگیری معوق', message: 'پیگیری علی حسینی دیروز انجام نشده', relatedId: followups[2].id, isRead: false },
+    ],
+  });
+
+  // ── App settings (تنظیمات) ──
+  await prisma.appSetting.createMany({
+    data: [
+      { key: 'COMPANY_NAME', value: 'املاک آریا' },
+      { key: 'DEFAULT_CURRENCY', value: 'تومان' },
+      { key: 'DEFAULT_LANGUAGE', value: 'fa' },
+      { key: 'DEFAULT_TIMEZONE', value: 'Asia/Tehran' },
+      { key: 'NOTIFICATION_CONTRACT_NEAR_END_DAYS', value: '30' },
+      { key: 'NOTIFICATION_REQUIREMENT_DEADLINE_DAYS', value: '7' },
+      { key: 'PROPERTY_CODE_PREFIX', value: 'PR' },
+      { key: 'CUSTOMER_CODE_PREFIX', value: 'CU' },
+      { key: 'REQUIREMENT_CODE_PREFIX', value: 'REQ' },
+      { key: 'CONTRACT_CODE_PREFIX', value: 'CT' },
+      { key: 'PAGINATION_DEFAULT_PAGE_SIZE', value: '20' },
+      { key: 'PAGINATION_MAX_PAGE_SIZE', value: '100' },
+      { key: 'AUTO_MATCH_ENABLED', value: 'true' },
+      { key: 'AUTO_MATCH_SCORE_THRESHOLD', value: '70' },
+      { key: 'DASHBOARD_CACHE_TTL_MINUTES', value: '5' },
+      { key: 'FILE_UPLOAD_MAX_SIZE_MB', value: '10' },
+    ],
+  });
+
+  console.log('  ✅ Contracts, followups, requirements, matches, notifications, contact logs & settings created');
+
   console.log('\n🎉 E2E test data seeded successfully!');
   console.log('  Users: 4 (ADMIN, MANAGER, CONSULTANT, VIEWER)');
   console.log('  Regions: 2');
@@ -330,6 +478,13 @@ async function main() {
   console.log('  Deals: 8');
   console.log('  Activities: 10');
   console.log('  Tasks: 8');
+  console.log('  Contracts: 5');
+  console.log('  Followups: 6');
+  console.log('  Requirements: 3');
+  console.log('  PropertyMatches: 4');
+  console.log('  Notifications: 7');
+  console.log('  ContactLogs: 4');
+  console.log('  AppSettings: 16');
 }
 
 main()
