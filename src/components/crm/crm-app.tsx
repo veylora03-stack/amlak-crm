@@ -49,12 +49,8 @@ const SalesDashboardPage = dynamic(() => import('@/features/dashboard/components
 
 /* ── Lazy-loaded form components ── */
 const RentalPropertyForm = dynamic(() => import('./forms/rental-property-form').then(m => ({ default: m.RentalPropertyForm })), { ssr: false, loading: FormSkeleton });
-const CustomerForm = dynamic(() => import('./forms/customer-form').then(m => ({ default: m.CustomerForm })), { ssr: false, loading: FormSkeleton });
-const RequirementForm = dynamic(() => import('./forms/requirement-form').then(m => ({ default: m.RequirementForm })), { ssr: false, loading: FormSkeleton });
-const ContractForm = dynamic(() => import('./forms/contract-form').then(m => ({ default: m.ContractForm })), { ssr: false, loading: FormSkeleton });
 const ContactLogForm = dynamic(() => import('./forms/contact-log-form').then(m => ({ default: m.ContactLogForm })), { ssr: false, loading: FormSkeleton });
 const FollowupForm = dynamic(() => import('./forms/followup-form').then(m => ({ default: m.FollowupForm })), { ssr: false, loading: FormSkeleton });
-const SalePropertyForm = dynamic(() => import('./forms/sale-property-form').then(m => ({ default: m.SalePropertyForm })), { ssr: false, loading: FormSkeleton });
 
 /* ── Eagerly-loaded core components ── */
 import { SmartSearch } from './smart-search';
@@ -1023,30 +1019,9 @@ export function CRMApp() {
           <Suspense fallback={<LazyFallback />}><RentalPropertyForm onClose={() => setActiveDialog(null)} /></Suspense>
         </DialogContent>
       </Dialog>
-      <Dialog open={activeDialog === 'add-sale'} onOpenChange={(o) => !o && setActiveDialog(null)}>
-        <DialogContent className="max-w-[95vw] md:max-w-3xl max-h-[90vh] overflow-y-auto crm-dialog" >
-          <DialogHeader><DialogTitle className="crm-dialog-title">ثبت ملک فروش جدید</DialogTitle></DialogHeader>
-          <Suspense fallback={<LazyFallback />}><SalePropertyForm onClose={() => setActiveDialog(null)} /></Suspense>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={activeDialog === 'add-customer'} onOpenChange={(o) => !o && setActiveDialog(null)}>
-        <DialogContent className="max-w-[95vw] md:max-w-2xl max-h-[90vh] overflow-y-auto crm-dialog" >
-          <DialogHeader><DialogTitle className="crm-dialog-title">ثبت مشتری جدید</DialogTitle></DialogHeader>
-          <Suspense fallback={<LazyFallback />}><CustomerForm onClose={() => setActiveDialog(null)} /></Suspense>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={activeDialog === 'add-requirement'} onOpenChange={(o) => !o && setActiveDialog(null)}>
-        <DialogContent className="max-w-[95vw] md:max-w-2xl max-h-[90vh] overflow-y-auto crm-dialog" >
-          <DialogHeader><DialogTitle className="crm-dialog-title">ثبت درخواست مشتری</DialogTitle></DialogHeader>
-          <Suspense fallback={<LazyFallback />}><RequirementForm onClose={() => setActiveDialog(null)} /></Suspense>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={activeDialog === 'add-contract'} onOpenChange={(o) => !o && setActiveDialog(null)}>
-        <DialogContent className="max-w-[95vw] md:max-w-2xl max-h-[90vh] overflow-y-auto crm-dialog" >
-          <DialogHeader><DialogTitle className="crm-dialog-title">ثبت قرارداد اجاره</DialogTitle></DialogHeader>
-          <Suspense fallback={<LazyFallback />}><ContractForm onClose={() => setActiveDialog(null)} /></Suspense>
-        </DialogContent>
-      </Dialog>
+      {/* NOTE: add-sale / add-customer / add-requirement / add-contract are rendered
+          by their modules (sale-properties, customers, requirements, contracts) so the
+          list refreshes after creation. Only dialogs without a module-local twin live here. */}
       <Dialog open={activeDialog === 'add-contact'} onOpenChange={(o) => !o && setActiveDialog(null)}>
         <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto crm-dialog">
           <DialogHeader><DialogTitle className="crm-dialog-title">ثبت تماس جدید</DialogTitle></DialogHeader>

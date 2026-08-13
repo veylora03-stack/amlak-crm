@@ -96,7 +96,15 @@ export async function PUT(
       where: { id },
       include: { rentalInfo: true, saleInfo: true },
     });
-    if (!existing || existing.deletedAt) {
+    if (!existing) {
+      return errorResponse('ملک یافت نشد', 404);
+    }
+
+    // ── RESTORE FIX: Soft-deleted properties can only be touched by a restore
+    // request (the archive module sends { deletedAt: null }). Matches the
+    // customers route (H7 pattern); ADMIN/MANAGER only. ──
+    const isRestoreRequest = (role === 'ADMIN' || role === 'MANAGER') && (body.deletedAt === null || body.deletedAt === '');
+    if (existing.deletedAt && !isRestoreRequest) {
       return errorResponse('ملک یافت نشد', 404);
     }
 
@@ -131,6 +139,12 @@ export async function PUT(
         if (role === 'CONSULTANT' && restrictedFieldsForConsultant.includes(field)) continue;
         updateData[field] = body[field];
       }
+    }
+
+    // ── RESTORE FIX: clearing deletedAt brings the property back into the list ──
+    if (isRestoreRequest) {
+      updateData.deletedAt = null;
+      updateData.isActive = true;
     }
 
     // ── Encrypt sensitive internalNotes field before saving ──

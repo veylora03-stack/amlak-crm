@@ -1,5 +1,6 @@
 import { db } from '@/lib/db';
 import { errorResponse, requirePermission, JsonParseError, parseRequestBody } from '@/lib/api-helpers';
+import { hashField } from '@/lib/encryption';
 import { PERMISSIONS } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import * as ExcelJS from 'exceljs';
@@ -107,6 +108,7 @@ interface ExportParams {
   dueDateTo?: string;
   // Search/filter results
   searchQuery?: string;
+  searchBy?: string;
   // General
   active?: string;
 }
@@ -154,6 +156,7 @@ function parseParams(request: NextRequest): ExportParams {
     dueDateFrom: sp.get('dueDateFrom') || undefined,
     dueDateTo: sp.get('dueDateTo') || undefined,
     searchQuery: sp.get('searchQuery') || undefined,
+    searchBy: sp.get('searchBy') || undefined,
     active: sp.get('active') || undefined,
   };
 }
@@ -186,6 +189,27 @@ function safeBigIntParam(val: string | undefined): bigint | undefined {
   } catch {
     return undefined;
   }
+}
+
+// Build OR conditions for code/title search — mirrors the properties list route so
+// exported rows match exactly what the user sees on screen.
+function buildPropertySearchConditions(search: string): Record<string, unknown>[] {
+  const normalizedSearch = search
+    .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d).toString())
+    .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d).toString());
+
+  // Purely numeric input (e.g. "18") also matches the padded code format "P-00018"
+  const isNumericOnly = /^[\d]+$/.test(normalizedSearch);
+  const paddedCode = isNumericOnly ? `P-${normalizedSearch.padStart(5, '0')}` : null;
+
+  const conditions: Record<string, unknown>[] = [
+    { code: { contains: normalizedSearch } },
+    { title: { contains: search } },
+  ];
+  if (paddedCode) {
+    conditions.push({ code: { contains: paddedCode } });
+  }
+  return conditions;
 }
 
 function applyHeaderStyle(headerRow: ExcelJS.Row): void {
@@ -436,6 +460,11 @@ async function exportPropertiesRental(workbook: ExcelJS.Workbook, params: Export
   // Apply ID filter for selected rows
   if (params.ids && params.ids.length > 0) {
     where.id = { in: params.ids };
+  }
+
+  // Search query — same code/title matching as the list view
+  if (params.searchQuery) {
+    where.OR = buildPropertySearchConditions(params.searchQuery);
   }
 
   // Active filter
@@ -728,6 +757,12 @@ async function exportPropertiesSale(workbook: ExcelJS.Workbook, params: ExportPa
   if (params.ids && params.ids.length > 0) {
     where.id = { in: params.ids };
   }
+
+  // Search query — same code/title matching as the list view
+  if (params.searchQuery) {
+    where.OR = buildPropertySearchConditions(params.searchQuery);
+  }
+
   if (params.active === 'true') where.isActive = true;
   if (params.regionId) where.regionId = params.regionId;
   if (params.neighborhoodId) where.neighborhoodId = params.neighborhoodId;
@@ -950,7 +985,8 @@ async function exportCustomers(workbook: ExcelJS.Workbook, params: ExportParams)
   if (params.ids && params.ids.length > 0) {
     where.id = { in: params.ids };
   }
-  if (params.active === 'true') where.isActive = true;
+  // Mirror the customers list view: inactive customers are hidden by default
+  if (params.active !== 'false') where.isActive = true;
   if (params.regionId) where.regionId = params.regionId;
   if (params.role) where.roles = { some: { role: params.role } };
   const importanceMin = safeIntParam(params.importanceMin);
@@ -963,6 +999,48 @@ async function exportCustomers(workbook: ExcelJS.Workbook, params: ExportParams)
   }
   if (params.cooperationStatus) where.cooperationStatus = params.cooperationStatus;
   if (params.source) where.source = { source: params.source };
+
+  // Search query — mirrors the customers list route (name/code contains + phone/nationalId hash)
+  if (params.searchQuery) {
+    const search = params.searchQuery;
+    const searchBy = params.searchBy || 'all';
+    let searchOrConditions: Record<string, unknown>[];
+    if (searchBy === 'code') {
+      searchOrConditions = [{ code: { contains: search } }];
+    } else if (searchBy === 'name') {
+      searchOrConditions = [
+        { fullName: { contains: search } },
+        { firstName: { contains: search } },
+        { lastName: { contains: search } },
+      ];
+    } else if (searchBy === 'phone') {
+      const normalizedSearch = search.replace(/\D/g, '');
+      searchOrConditions = [{ phoneHash: hashField(normalizedSearch) }];
+    } else {
+      searchOrConditions = [
+        { fullName: { contains: search } },
+        { firstName: { contains: search } },
+        { lastName: { contains: search } },
+        { code: { contains: search } },
+      ];
+      const normalizedSearch = search.replace(/\D/g, '');
+      // Phone search: if looks like a phone number (digits, length > 8)
+      if (normalizedSearch.length > 8 && /^\d+$/.test(normalizedSearch)) {
+        searchOrConditions.push({ phoneHash: hashField(normalizedSearch) });
+      }
+      // National ID search: exactly 10 digits
+      if (normalizedSearch.length === 10 && /^\d{10}$/.test(normalizedSearch)) {
+        searchOrConditions.push({ nationalIdHash: hashField(normalizedSearch) });
+      }
+    }
+    if (params.source) {
+      // Both search AND source: combine with AND
+      delete where.source;
+      where.AND = [{ OR: searchOrConditions }, { source: { source: params.source } }];
+    } else {
+      where.OR = searchOrConditions;
+    }
+  }
 
   const includeBase = {
     region: { select: { name: true } },

@@ -749,17 +749,20 @@ export function getUrgencyColor(urgency: number): string {
 
 // ==================== IMPORTANCE ====================
 export function getImportanceLabel(importance: number): string {
-  if (importance >= 3) return 'بسیار مهم';
-  if (importance >= 2) return 'مهم';
-  if (importance >= 1) return 'عادی';
+  // Consistent with the customer form's 1-5 scale
+  if (importance >= 5) return 'حیاتی';
+  if (importance >= 4) return 'بسیار مهم';
+  if (importance >= 3) return 'مهم';
+  if (importance >= 2) return 'عادی';
+  if (importance >= 1) return 'کم اهمیت';
   return 'کم اهمیت';
 }
 
 export function getImportanceColor(importance: number): string {
   // CRM color tokens
-  if (importance >= 3) return 'text-crm-danger font-bold';
-  if (importance >= 2) return 'text-crm-warning font-medium';
-  if (importance >= 1) return 'text-crm-primary';
+  if (importance >= 4) return 'text-crm-danger font-bold';
+  if (importance >= 3) return 'text-crm-warning font-medium';
+  if (importance >= 2) return 'text-crm-primary';
   return 'text-gray-400';
 }
 

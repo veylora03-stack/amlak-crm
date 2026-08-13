@@ -516,7 +516,12 @@ export function PropertyDetail({ propertyId, onClose, onEdit }: PropertyDetailPr
                 <p className="text-sm text-muted-foreground" dir="ltr">{formatPhone(property.landlordPhonePrimary || property.landlord.phonePrimary)}</p>
                 {property.landlordPhoneSecondary && <p className="text-sm text-muted-foreground" dir="ltr">{formatPhone(property.landlordPhoneSecondary)}</p>}
               </div>
-              <Button size="sm" className="crm-btn-primary" onClick={() => setShowLandlordProfile(true)}>پروفایل کامل</Button>
+              <div className="flex items-center gap-2 ms-auto">
+                <Button size="sm" variant="outline" className="border-blue-400/30 text-blue-600 hover:bg-blue-400/10" onClick={() => setShowFollowupForm(true)}>
+                  <Calendar className="w-3.5 h-3.5 ms-1" />پیگیری مالک
+                </Button>
+                <Button size="sm" className="crm-btn-primary" onClick={() => setShowLandlordProfile(true)}>پروفایل کامل</Button>
+              </div>
             </div>
           </div> : <div className="text-muted-foreground p-4 crm-card crm-card-accent">مالک ثبت نشده</div>}
         </TabsContent>

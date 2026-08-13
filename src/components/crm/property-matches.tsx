@@ -18,7 +18,7 @@ import {
   REQUIREMENT_TYPE_MAP, REQUIREMENT_STATUS_MAP, PROPERTY_TYPE_MAP,
   formatMoneyShort, toPersianDigits, formatDate,
   getUrgencyLabel, getUrgencyBadge, getMatchBadge, getRequirementBadge,
-  canEdit, canDelete, canExport,
+  canEdit, canDelete,
 } from '@/lib/utils-crm';
 import { useCRMStore } from '@/lib/store';
 
@@ -778,8 +778,14 @@ export function PropertyMatches() {
 
     let radarData;
     if (categoryBreakdown.length > 0) {
+      // criteriaBreakdown stores WEIGHTED scores (score ≤ maxScore, e.g. region 12/12,
+      // budget 16/16) — the radar domain is 0-100, so convert to a percentage of the
+      // category's max score, otherwise the polygon collapses to a tiny dot.
       radarData = categoryBreakdown.map((cb: any, i: number) => ({
-        criterion: cb.category, score: cb.score, maxScore: 100, color: CRITERIA_COLORS[i % CRITERIA_COLORS.length],
+        criterion: cb.category,
+        score: cb.maxScore > 0 ? Math.round((cb.score / cb.maxScore) * 100) : 0,
+        maxScore: 100,
+        color: CRITERIA_COLORS[i % CRITERIA_COLORS.length],
       }));
     } else if (bestAnalysis?.details) {
       // Use real computed scores from the details object
@@ -830,16 +836,11 @@ export function PropertyMatches() {
       }
     }
 
-    const avgDealProb = sorted.slice(0, 5).reduce((sum, m) => {
-      const analysis = parseAnalysisData(m);
-      return sum + (analysis?.dealProbability?.probability || 0);
-    }, 0) / Math.min(5, sorted.length);
-
     return {
       sorted, bestMatch, avgScore, maxScore, minScore,
       excellent, good, fair, poor,
       qualityDistribution, histogram, radarData, categoryBreakdown,
-      allInsights, avgDealProb,
+      allInsights,
     };
   }, [effectiveMatches]);
 
@@ -1235,7 +1236,7 @@ export function PropertyMatches() {
             </div>
 
             <div className="space-y-4">
-              {effectiveMatches.sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0)).map((match: any, idx: number) => {
+              {[...effectiveMatches].sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0)).map((match: any, idx: number) => {
                 const analysis = parseAnalysisData(match);
                 const score = Number(match.matchScore ?? 0);
                 const level = getScoreLevel(score) as ScoreLevel;
@@ -1632,7 +1633,7 @@ export function PropertyMatches() {
                                 <Eye className="w-4 h-4" />
                                 مشاهده ملک
                               </Button>
-                              <Button size="sm" variant="ghost" onClick={() => { /* print receipt */ }}>
+                              <Button size="sm" variant="ghost" onClick={() => window.print()}>
                                 <Printer className="w-4 h-4" />
                                 چاپ
                               </Button>

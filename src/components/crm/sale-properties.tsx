@@ -237,13 +237,16 @@ export function SaleProperties() {
     // Apply current filters to export
     if (search) params.set('searchQuery', search);
     if (filters.regionId) params.set('regionId', filters.regionId);
+    if (filters.neighborhoodId) params.set('neighborhoodId', filters.neighborhoodId);
     if (filters.propertyType) params.set('propertyType', filters.propertyType);
     if (filters.bedrooms) params.set('bedroomsMin', filters.bedrooms);
     if (filters.status) params.set('status', filters.status);
+    if (filters.direction) params.set('direction', filters.direction);
     if (filters.minArea) params.set('areaMin', filters.minArea);
     if (filters.maxArea) params.set('areaMax', filters.maxArea);
-    if (filters.minTotalPrice) params.set('minTotalPrice', filters.minTotalPrice);
-    if (filters.maxTotalPrice) params.set('maxTotalPrice', filters.maxTotalPrice);
+    // Excel API expects priceMin/priceMax (not minTotalPrice/maxTotalPrice)
+    if (filters.minTotalPrice) params.set('priceMin', filters.minTotalPrice);
+    if (filters.maxTotalPrice) params.set('priceMax', filters.maxTotalPrice);
     if (filters.hasParking) params.set('hasParking', 'true');
     if (filters.hasElevator) params.set('hasElevator', 'true');
 

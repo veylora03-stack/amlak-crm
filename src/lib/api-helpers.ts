@@ -397,6 +397,7 @@ export const VALID_ENUMS: Record<string, string[]> = {
   // Customer enums
   customerSource: ['DIVAR', 'IN_PERSON', 'PREVIOUS_CUSTOMER', 'DIRECT_CALL', 'CUSTOMER_REFERRAL', 'COLLEAGUE_REFERRAL', 'SOCIAL_MEDIA', 'WEBSITE', 'OTHER'],
   customerRoleType: ['LANDLORD', 'TENANT', 'SELLER', 'BUYER', 'BUY_REQUESTER', 'RENT_REQUESTER', 'OWNER', 'REFERRER'],
+  cooperationStatus: ['COOPERATIVE', 'NEUTRAL', 'UNCOOPERATIVE', 'PENDING'],
   // Renewal
   renewalResult: ['WILL_RENEW', 'WILL_NOT_RENEW', 'TENANT_EVACUATING', 'OWNER_SELLING', 'NEW_PRICE_PROPOSED'],
   // Notification

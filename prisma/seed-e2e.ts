@@ -7,6 +7,17 @@
 
 import { PrismaClient, UserRole, LeadSource, LeadStatus, DealStage, ActivityType, TaskStatus, TaskPriority, CustomerSource, PropertyType, RentalFileStatus, SaleFileStatus, ContractStatus, PaymentMethod, RequirementType, RequirementStatus, NotificationType, ContactType } from '@prisma/client';
 import { hash } from 'bcryptjs';
+import { createHmac } from 'crypto';
+
+// Mirrors src/lib/encryption.ts hashField — HMAC-SHA256 of the normalized phone,
+// using the DECODED 32-byte key (the app passes Buffer.from(key,'hex') to createHmac).
+// Needed so phone-based search (searchBy=phone → phoneHash) finds seeded customers.
+function phoneHash(phone: string): string {
+  const key = Buffer.from(process.env.ENCRYPTION_KEY || '', 'hex');
+  return createHmac('sha256', key)
+    .update(phone.replace(/\D/g, ''))
+    .digest('hex');
+}
 
 const prisma = new PrismaClient();
 
@@ -87,11 +98,11 @@ async function main() {
 
   // ── Create Customers ──
   const customers = await Promise.all([
-    prisma.customer.create({ data: { code: 'CU-001', firstName: 'رضا', lastName: 'محمدی', fullName: 'رضا محمدی', phonePrimary: '09131234567', source: { create: { source: CustomerSource.DIRECT_CALL } }, createdById: admin.id } }),
-    prisma.customer.create({ data: { code: 'CU-002', firstName: 'زهرا', lastName: 'احمدی', fullName: 'زهرا احمدی', phonePrimary: '09137654321', source: { create: { source: CustomerSource.WEBSITE } }, createdById: manager.id } }),
-    prisma.customer.create({ data: { code: 'CU-003', firstName: 'علی', lastName: 'حسینی', fullName: 'علی حسینی', phonePrimary: '09131112233', source: { create: { source: CustomerSource.CUSTOMER_REFERRAL } }, createdById: consultant.id } }),
-    prisma.customer.create({ data: { code: 'CU-004', firstName: 'مریم', lastName: 'کریمی', fullName: 'مریم کریمی', phonePrimary: '09134445566', source: { create: { source: CustomerSource.DIVAR } }, createdById: consultant.id } }),
-    prisma.customer.create({ data: { code: 'CU-005', firstName: 'حسین', lastName: 'رضایی', fullName: 'حسین رضایی', phonePrimary: '09137778899', source: { create: { source: CustomerSource.IN_PERSON } }, createdById: manager.id } }),
+    prisma.customer.create({ data: { code: 'CU-001', firstName: 'رضا', lastName: 'محمدی', fullName: 'رضا محمدی', phonePrimary: '09131234567', phoneHash: phoneHash('09131234567'), importance: 4, cooperationStatus: 'COOPERATIVE', regionId: region1.id, source: { create: { source: CustomerSource.DIRECT_CALL } }, createdById: admin.id } }),
+    prisma.customer.create({ data: { code: 'CU-002', firstName: 'زهرا', lastName: 'احمدی', fullName: 'زهرا احمدی', phonePrimary: '09137654321', phoneHash: phoneHash('09137654321'), importance: 5, cooperationStatus: 'NEUTRAL', source: { create: { source: CustomerSource.WEBSITE } }, createdById: manager.id } }),
+    prisma.customer.create({ data: { code: 'CU-003', firstName: 'علی', lastName: 'حسینی', fullName: 'علی حسینی', phonePrimary: '09131112233', phoneHash: phoneHash('09131112233'), importance: 3, cooperationStatus: 'PENDING', regionId: region2.id, source: { create: { source: CustomerSource.CUSTOMER_REFERRAL } }, createdById: consultant.id } }),
+    prisma.customer.create({ data: { code: 'CU-004', firstName: 'مریم', lastName: 'کریمی', fullName: 'مریم کریمی', phonePrimary: '09134445566', phoneHash: phoneHash('09134445566'), importance: 2, cooperationStatus: 'UNCOOPERATIVE', source: { create: { source: CustomerSource.DIVAR } }, createdById: consultant.id } }),
+    prisma.customer.create({ data: { code: 'CU-005', firstName: 'حسین', lastName: 'رضایی', fullName: 'حسین رضایی', phonePrimary: '09137778899', phoneHash: phoneHash('09137778899'), importance: 1, source: { create: { source: CustomerSource.IN_PERSON } }, createdById: manager.id } }),
   ]);
 
   console.log('  ✅ Customers created');
@@ -113,6 +124,8 @@ async function main() {
         yearBuilt: 1398,
         hasParking: true,
         hasElevator: true,
+        landlordId: customers[3].id, // مریم کریمی — همان مالک قراردادهای CT-001/CT-004
+        consultantId: consultant.id,
         createdById: admin.id,
         rentalInfo: { create: { mortgageAmount: 5000000000n, rentAmount: 15000000n, fileStatus: RentalFileStatus.AVAILABLE } },
       },
@@ -133,6 +146,8 @@ async function main() {
         yearBuilt: 1395,
         hasParking: true,
         hasBalcony: true,
+        landlordId: customers[2].id, // علی حسینی — همان مالک قراردادهای CT-002/CT-005
+        consultantId: manager.id,
         createdById: manager.id,
         saleInfo: { create: { totalPrice: 16000000000n, pricePerSqm: 53000000n, fileStatus: SaleFileStatus.AVAILABLE } },
       },
@@ -149,8 +164,55 @@ async function main() {
         floor: 1,
         totalFloors: 1,
         yearBuilt: 1390,
+        landlordId: customers[0].id, // رضا محمدی — همان مالک قرارداد CT-003
+        consultantId: consultant.id,
         createdById: consultant.id,
         rentalInfo: { create: { mortgageAmount: 8000000000n, rentAmount: 25000000n, fileStatus: RentalFileStatus.AVAILABLE } },
+      },
+    }),
+    prisma.property.create({
+      data: {
+        code: 'PR-004',
+        title: 'آپارتمان فروشی ولیعصر ۱۲۰ متر',
+        propertyType: PropertyType.APARTMENT,
+        listingType: 'sale',
+        address: 'اصفهان، ولیعصر، چهارباغ بالا',
+        regionId: region1.id,
+        neighborhoodId: n1.id,
+        buildingArea: 120,
+        floor: 4,
+        totalFloors: 6,
+        bedrooms: 2,
+        yearBuilt: 1400,
+        hasParking: true,
+        hasElevator: true,
+        landlordId: customers[4].id, // حسین رضایی
+        consultantId: consultant.id,
+        createdById: consultant.id,
+        saleInfo: { create: { totalPrice: 8500000000n, pricePerSqm: 71000000n, fileStatus: SaleFileStatus.AVAILABLE } },
+      },
+    }),
+    prisma.property.create({
+      data: {
+        code: 'PR-005',
+        title: 'آپارتمان فروشی منظریه ۱۸۰ متر',
+        propertyType: PropertyType.APARTMENT,
+        listingType: 'sale',
+        address: 'اصفهان، منظریه، منظریه شمالی',
+        regionId: region2.id,
+        neighborhoodId: n3.id,
+        buildingArea: 180,
+        floor: 2,
+        totalFloors: 4,
+        bedrooms: 3,
+        yearBuilt: 1402,
+        hasParking: true,
+        hasElevator: true,
+        hasBalcony: true,
+        landlordId: customers[1].id, // زهرا احمدی
+        consultantId: manager.id,
+        createdById: manager.id,
+        saleInfo: { create: { totalPrice: 15000000000n, pricePerSqm: 83000000n, fileStatus: SaleFileStatus.AVAILABLE } },
       },
     }),
   ]);
@@ -336,11 +398,11 @@ async function main() {
 
   // ── Divar & internal customer profiles (مشتریان دیوار / داخلی) ──
   const divarCustomer1 = await prisma.customer.create({
-    data: { code: 'CU-006', firstName: 'سارا', lastName: 'محمدی', fullName: 'سارا محمدی', phonePrimary: '09136667788', source: { create: { source: CustomerSource.DIVAR } }, createdById: consultant.id,
-      divarInfo: { create: { divarAdCode: 'V-88231', divarAdTitle: 'اجاره آپارتمان ۹۰ متری ملک‌شهر', entryDate: new Date(now.getTime() - 2 * 86400000), contacted: false, smsSent: true, firstContactMethod: 'پیامک', cooperationType: 'اجاره', consultantId: consultant.id, nextFollowUpDate: tomorrow } } },
+    data: { code: 'CU-006', firstName: 'سارا', lastName: 'محمدی', fullName: 'سارا محمدی', phonePrimary: '09136667788', phoneHash: phoneHash('09136667788'), source: { create: { source: CustomerSource.DIVAR } }, createdById: consultant.id,
+      divarInfo: { create: { divarAdCode: 'V-88231', divarAdTitle: 'اجاره آپارتمان ۹۰ متری ملک‌شهر', entryDate: new Date(now.getTime() - 2 * 86400000), contacted: false, smsSent: true, firstContactMethod: 'پیامک', cooperationType: 'اجاره', consultantId: consultant.id, nextFollowUpDate: tomorrow } }, regionId: region3.id },
   });
   const divarCustomer2 = await prisma.customer.create({
-    data: { code: 'CU-007', firstName: 'امید', lastName: 'کاظمی', fullName: 'امید کاظمی', phonePrimary: '09133334455', source: { create: { source: CustomerSource.DIVAR } }, createdById: consultant.id,
+    data: { code: 'CU-007', firstName: 'امید', lastName: 'کاظمی', fullName: 'امید کاظمی', phonePrimary: '09133334455', phoneHash: phoneHash('09133334455'), source: { create: { source: CustomerSource.DIVAR } }, createdById: consultant.id,
       divarInfo: { create: { divarAdCode: 'V-77210', divarAdTitle: 'فروش ویلای منظریه', entryDate: new Date(now.getTime() - 7 * 86400000), contacted: true, smsSent: true, firstContactMethod: 'تماس تلفنی', cooperationOffered: true, cooperationResult: 'پذیرفت', cooperationType: 'فروش', consultantId: consultant.id } } },
   });
   await prisma.customer.update({

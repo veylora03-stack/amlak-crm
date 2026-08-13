@@ -136,7 +136,9 @@ export async function PUT(
     const body = await parseRequestBody(request);
 
     // ── SECURITY FIX: Input validation on update (was missing) ──
-    const enumError = validateEnum('وضعیت همکاری', body.cooperationStatus, 'customerSource');
+    // FIX: was incorrectly validated against the customerSource enum — cooperationStatus
+    // has its own valid values (COOPERATIVE/NEUTRAL/UNCOOPERATIVE/PENDING).
+    const enumError = validateEnum('وضعیت همکاری', body.cooperationStatus, 'cooperationStatus');
     if (enumError) return enumError;
 
     const phoneError = validatePhone('شماره تلفن اصلی', body.phonePrimary);

@@ -101,8 +101,13 @@ export async function PUT(
 
     // Check requirement exists
     const existing = await db.customerRequirement.findUnique({ where: { id } });
-    // ── M3 FIX: Soft-deleted requirements cannot be updated ──
-    if (!existing || existing.deletedAt) {
+    if (!existing) {
+      return errorResponse('درخواست یافت نشد', 404);
+    }
+    // ── M3 FIX: Soft-deleted requirements can only be touched by a restore
+    // request (archive module sends { deletedAt: null }) — ADMIN/MANAGER only. ──
+    const isRestoreRequest = (role === 'ADMIN' || role === 'MANAGER') && (body.deletedAt === null || body.deletedAt === '');
+    if (existing.deletedAt && !isRestoreRequest) {
       return errorResponse('درخواست یافت نشد', 404);
     }
 
@@ -123,6 +128,12 @@ export async function PUT(
       'description', 'urgency', 'deadlineReason', 'status', 'consultantId',
       'isActive',
     ];
+
+    // ── RESTORE FIX: clearing deletedAt brings the requirement back into the list ──
+    if (isRestoreRequest) {
+      updateData.deletedAt = null;
+      updateData.isActive = true;
+    }
 
     for (const field of allowedFields) {
       if (body[field] !== undefined) {

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
@@ -128,6 +128,18 @@ export function RentalProperties() {
   }, [page, pageSize, debouncedSearch, filters, sortBy, sortOrder]);
 
   useEffect(() => { fetchProperties(); }, [fetchProperties]);
+
+  // Refresh when the global quick-add dialog (add-rental) closes so a newly
+  // created property appears immediately instead of requiring a re-navigation.
+  const prevActiveDialog = useRef(activeDialog);
+  useEffect(() => {
+    const prev = prevActiveDialog.current;
+    prevActiveDialog.current = activeDialog;
+    if (prev === 'add-rental' && activeDialog === null) {
+      setPage(1);
+      fetchProperties();
+    }
+  }, [activeDialog, fetchProperties]);
 
   const totalPages = Math.ceil(total / pageSize);
 

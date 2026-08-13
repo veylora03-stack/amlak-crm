@@ -142,6 +142,11 @@ export function Customers({ defaultSource }: CustomersProps) {
     receiptWindow.document.close();
   };
 
+  // ── FIX: regions were declared but never fetched — the region filter dropdown was empty ──
+  useEffect(() => {
+    apiGet('/api/regions').then(r => handleApiResponse(r)).then((d) => { const regionArr = Array.isArray(d) ? d : d.data || []; setRegions((regionArr as Region[])); }).catch(() => { crmToast.error(crmMessages.fetchFailed); });
+  }, []);
+
   const fetchCustomers = useCallback(async () => {
     setLoading(true);
     try {
@@ -283,7 +288,20 @@ export function Customers({ defaultSource }: CustomersProps) {
         {canExport(currentUser?.role) && <Button variant="outline" size="sm" onClick={handlePrint} className="hidden sm:flex border-crm-border bg-crm-surface text-muted-foreground hover:text-crm-primary hover:border-crm-primary/30 hover:bg-crm-primary/5 px-4 py-2.5 transition-all duration-300">
           <Printer className="w-4 h-4 ms-2" />چاپ
         </Button>}
-        {canExport(currentUser?.role) && <Button variant="outline" size="sm" onClick={() => { const moduleName = 'customers'; apiGet(`/api/excel?module=${moduleName}&pageSize=100`).then(r => { if (!r.ok) { crmToast.error(crmMessages.exportFailed); return null; } return r.blob(); }).then(blob => { if (!blob) return; const url = window.URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `${moduleName}-export.xlsx`; a.click(); window.URL.revokeObjectURL(url); }); }} className="hidden sm:flex border-crm-border bg-crm-surface text-muted-foreground hover:text-crm-success hover:border-crm-success/30 hover:bg-crm-success/5 px-4 py-2.5 transition-all duration-300">
+        {canExport(currentUser?.role) && <Button variant="outline" size="sm" onClick={() => {
+          const moduleName = 'customers';
+          const p = new URLSearchParams();
+          p.set('module', moduleName);
+          // Export must mirror the current view: search, source tab and advanced filters
+          if (search) { p.set('searchQuery', search); p.set('searchBy', searchBy); }
+          if (sourceTab === 'divar') p.set('source', 'DIVAR');
+          else if (sourceTab === 'internal') p.set('source', 'IN_PERSON');
+          if (filterRegion) p.set('regionId', filterRegion);
+          if (advFilters.importance) { p.set('importanceMin', advFilters.importance); p.set('importanceMax', advFilters.importance); }
+          if (advFilters.cooperationStatus) p.set('cooperationStatus', advFilters.cooperationStatus);
+          if (advFilters.role) p.set('role', advFilters.role);
+          apiGet(`/api/excel?${p.toString()}`).then(r => { if (!r.ok) { crmToast.error(crmMessages.exportFailed); return null; } return r.blob(); }).then(blob => { if (!blob) return; const url = window.URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `${moduleName}-export.xlsx`; a.click(); window.URL.revokeObjectURL(url); });
+        }} className="hidden sm:flex border-crm-border bg-crm-surface text-muted-foreground hover:text-crm-success hover:border-crm-success/30 hover:bg-crm-success/5 px-4 py-2.5 transition-all duration-300">
           <Download className="w-4 h-4 ms-2" />خروجی
         </Button>}
         <Button variant="ghost" size="icon" onClick={() => setViewMode(viewMode === 'table' ? 'card' : 'table')} className="hover:bg-crm-primary/5 rounded-lg" title={viewMode === 'table' ? 'نمایش کارد' : 'نمایش جدول'}>
@@ -318,10 +336,10 @@ export function Customers({ defaultSource }: CustomersProps) {
                   <SelectValue placeholder="میزان اهمیت" />
                 </SelectTrigger>
                 <SelectContent className="bg-crm-surface border-crm-border">
-                  <SelectItem value="1" className="text-crm-danger focus:bg-crm-danger/10">بسیار مهم</SelectItem>
-                  <SelectItem value="2" className="text-crm-warning focus:bg-crm-warning/10">مهم</SelectItem>
-                  <SelectItem value="3" className="text-crm-warning focus:bg-crm-warning/10">متوسط</SelectItem>
-                  <SelectItem value="4" className="text-crm-success focus:bg-crm-success/10">کم اهمیت</SelectItem>
+                  <SelectItem value="4" className="text-crm-danger focus:bg-crm-danger/10">بسیار مهم</SelectItem>
+                  <SelectItem value="3" className="text-crm-warning focus:bg-crm-warning/10">مهم</SelectItem>
+                  <SelectItem value="2" className="text-crm-primary focus:bg-crm-primary/10">عادی</SelectItem>
+                  <SelectItem value="1" className="text-muted-foreground focus:bg-crm-primary/10">کم اهمیت</SelectItem>
                 </SelectContent>
               </Select>
               <Select value={advFilters.cooperationStatus || ''} onValueChange={v => updateAdvFilter('cooperationStatus', v)}>
@@ -352,7 +370,7 @@ export function Customers({ defaultSource }: CustomersProps) {
         )}
       </AnimatePresence>
 
-      <GroupActions selectedItems={selectedItems} moduleType="customers" onActionComplete={fetchCustomers} disabledActions={isViewerOnly(currentUser?.role) ? ['status', 'consultant', 'archive', 'tag', 'followup', 'activate', 'delete'] : !canDelete(currentUser?.role) ? ['archive', 'delete'] : []} />
+      <GroupActions selectedItems={selectedItems} moduleType="customers" onActionComplete={fetchCustomers} disabledActions={isViewerOnly(currentUser?.role) ? ['consultant', 'archive', 'tag', 'followup', 'activate', 'delete', 'status'] : !canDelete(currentUser?.role) ? ['archive', 'delete', 'status'] : ['status']} />
 
       {/* Data display */}
       {loading ? (
