@@ -109,7 +109,7 @@ export function RequirementForm({ onClose, userId, editData }: RequirementFormPr
   }, [editData]);
 
   useEffect(() => {
-    apiGet('/api/regions').then(r => handleApiResponse(r)).then(setRegions as any).catch(() => { crmToast.error(crmMessages.fetchFailed); });
+    apiGet('/api/regions').then(r => handleApiResponse(r)).then((d) => { const regionArr = Array.isArray(d) ? d : (d as any)?.data || []; setRegions(regionArr as Region[]); }).catch(() => { crmToast.error(crmMessages.fetchFailed); });
     apiGet('/api/users').then(handleApiResponse).then((d) => setUsers((Array.isArray(d) ? d : d.data || [] as User[]))).catch(() => { crmToast.error(crmMessages.fetchFailed); });
   }, []);
 

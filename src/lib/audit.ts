@@ -1,6 +1,7 @@
 import { db } from '@/lib/db';
 import { createLogger } from '@/lib/logger';
 import { ERRORS } from '@/lib/errors';
+import { invalidateDashboardCache } from '@/lib/cache';
 
 const log = createLogger('Audit');
 
@@ -117,6 +118,12 @@ export async function createAuditLog({
         ipAddress,
       },
     });
+
+    // Any audited mutation (create/update/delete of customers, properties,
+    // requirements, contracts, followups, matches, …) makes the dashboard
+    // counts stale. Invalidate the per-user cache so the next dashboard read
+    // recomputes from the DB instead of serving a 5-minute-old snapshot.
+    invalidateDashboardCache();
   } catch (error) {
     // Audit log failure should not break the main operation
     log.error('Audit log creation failed:', error);
