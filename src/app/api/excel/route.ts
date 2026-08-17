@@ -101,6 +101,8 @@ interface ExportParams {
   // Contract filters
   contractStatus?: string;
   nearEndMonths?: string;
+  propertyId?: string;
+  consultantId?: string;
   // Follow-up filters
   completed?: string;
   userId?: string;
@@ -151,6 +153,8 @@ function parseParams(request: NextRequest): ExportParams {
     reviewed: sp.get('reviewed') || undefined,
     contractStatus: sp.get('contractStatus') || undefined,
     nearEndMonths: sp.get('nearEndMonths') || undefined,
+    propertyId: sp.get('propertyId') || undefined,
+    consultantId: sp.get('consultantId') || undefined,
     completed: sp.get('completed') || undefined,
     userId: sp.get('userId') || undefined,
     dueDateFrom: sp.get('dueDateFrom') || undefined,
@@ -1834,10 +1838,38 @@ async function exportMatches(workbook: ExcelJS.Workbook, params: ExportParams): 
 async function exportContracts(workbook: ExcelJS.Workbook, params: ExportParams): Promise<string> {
   const where: Record<string, unknown> = {};
 
+  // Mirror the list view: archived + soft-deleted contracts are not part of
+  // the module's default view, so they must not appear in the export either.
+  if (!params.ids || params.ids.length === 0) {
+    where.status = { not: 'ARCHIVED' };
+    where.deletedAt = null;
+  }
+
   if (params.ids && params.ids.length > 0) {
     where.id = { in: params.ids };
   }
-  if (params.contractStatus) where.status = params.contractStatus;
+  // The exports module sends the status filter as `status`; the contracts list
+  // toolbar sends `contractStatus`. Accept both so neither is silently dropped.
+  const contractStatus = params.contractStatus || params.status;
+  if (contractStatus) where.status = contractStatus;
+  if (params.propertyId) where.propertyId = params.propertyId;
+  if (params.consultantId) where.consultantId = params.consultantId;
+
+  // Search — same semantics as the list route (code, description, conditions,
+  // landlord, tenant, property title/code).
+  if (params.searchQuery) {
+    const q = params.searchQuery;
+    where.OR = [
+      { code: { contains: q } },
+      { description: { contains: q } },
+      { conditions: { contains: q } },
+      { landlord: { fullName: { contains: q } } },
+      { tenant: { fullName: { contains: q } } },
+      { property: { title: { contains: q } } },
+      { property: { code: { contains: q } } },
+    ];
+  }
+
   const nearEndMonths = safeIntParam(params.nearEndMonths);
   if (nearEndMonths !== undefined) {
     const futureDate = new Date();

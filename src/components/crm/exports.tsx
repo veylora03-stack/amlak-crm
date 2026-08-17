@@ -28,7 +28,7 @@ const EXPORT_TYPES = [
 const STATUS_OPTIONS: Record<string, Record<string, string>> = {
   properties: { ALL: 'همه وضعیت‌ها', AVAILABLE: 'آزاد', RENTED_BY_US: 'اجاره ما', RENTED_BY_OTHERS: 'اجاره دیگران', SOLD: 'فروش', RESERVED: 'رزرو', NEGOTIATING: 'مذاکره' },
   customers: { ALL: 'همه منابع', DIVAR: 'دیوار', IN_PERSON: 'حضوری', DIRECT_CALL: 'تماس مستقیم', CUSTOMER_REFERRAL: 'معرفی مشتری' },
-  contracts: { ALL: 'همه وضعیت‌ها', ACTIVE: 'فعال', NEAR_END: 'نزدیک پایان', EXPIRED: 'منقضی' },
+  contracts: { ALL: 'همه وضعیت‌ها', ACTIVE: 'فعال', NEAR_END: 'نزدیک پایان', EXPIRED: 'منقضی', EXTENDED: 'تمدید شده', NOT_EXTENDED: 'تمدید نشده', DEFINITE_EVACUATION: 'تخلیه قطعی', TERMINATED: 'فسخ شده', ARCHIVED: 'بایگانی' },
   requirements: { ALL: 'همه وضعیت‌ها', NEW: 'جدید', UNDER_REVIEW: 'در بررسی', MATCH_FOUND: 'ملک یافت شد' },
   followups: { ALL: 'همه', CALL: 'تماس', VISIT: 'بازدید', REMINDER: 'یادآوری' },
 };

@@ -79,7 +79,8 @@ export async function GET(request: NextRequest) {
       where.consultantId = consultantId;
     }
 
-    // Search query
+    // Search query — the UI promises «کد، ملک، مالک یا مستأجر», so the
+    // property title/code must be part of the search (it wasn't before).
     const search = params.get('search');
     if (search) {
       where.OR = [
@@ -88,6 +89,8 @@ export async function GET(request: NextRequest) {
         { conditions: { contains: search } },
         { landlord: { fullName: { contains: search } } },
         { tenant: { fullName: { contains: search } } },
+        { property: { title: { contains: search } } },
+        { property: { code: { contains: search } } },
       ];
     }
 

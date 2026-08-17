@@ -133,7 +133,12 @@ export async function PUT(
       ARCHIVED: [], // Terminal state — no transitions allowed
     };
 
-    if (body.status && existing.status !== body.status) {
+    // ── Archive restore: reviving a soft-deleted contract (deletedAt: null) is
+    // the one case where the ARCHIVED terminal status may be left, otherwise the
+    // restore would silently no-op (deletedAt is not a normal editable field). ──
+    const isRestore = body.deletedAt === null && existing.deletedAt !== null;
+
+    if (body.status && existing.status !== body.status && !isRestore) {
       const allowedNext = VALID_TRANSITIONS[existing.status] || [];
       if (!allowedNext.includes(body.status)) {
         return errorResponse(`تغییر وضعیت از ${existing.status} به ${body.status} مجاز نیست. وضعیت‌های مجاز بعدی: ${allowedNext.length > 0 ? allowedNext.join('، ') : 'بدون تغییر ممکن'}`, 400);
@@ -142,6 +147,14 @@ export async function PUT(
 
     // Build update data
     const updateData: Record<string, unknown> = {};
+    // Restore from archive: clear the soft-delete flag and bring the contract
+    // back to a visible status (ARCHIVED is hidden from the default list).
+    if (isRestore) {
+      updateData.deletedAt = null;
+      if (existing.status === 'ARCHIVED' && !body.status) {
+        updateData.status = 'ACTIVE';
+      }
+    }
     // ── M7-style: Consultant cannot change consultantId — only ADMIN/MANAGER can ──
     const restrictedFieldsForConsultant = ['consultantId'];
     const allowedFields = [

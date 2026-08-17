@@ -41,7 +41,7 @@ export type ListingType = 'rental' | 'sale';
 
 export type ContactType = 'PHONE' | 'SMS' | 'EMAIL' | 'IN_PERSON' | 'SOCIAL_MEDIA' | 'OTHER' | 'OUTBOUND_CALL' | 'INBOUND_CALL' | 'MESSENGER' | 'WHATSAPP' | 'TELEGRAM';
 
-export type ContractStatus = 'ACTIVE' | 'EXPIRED' | 'TERMINATED' | 'RENEWED' | 'PENDING';
+export type ContractStatus = 'ACTIVE' | 'NEAR_END' | 'EXPIRED' | 'EXTENDED' | 'NOT_EXTENDED' | 'DEFINITE_EVACUATION' | 'TERMINATED' | 'ARCHIVED';
 
 export type RequirementStatus = 'NEW' | 'REVIEWED' | 'ACTIVE' | 'DEAL_DONE' | 'CANCELLED' | 'ARCHIVED';
 

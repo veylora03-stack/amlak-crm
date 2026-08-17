@@ -155,7 +155,9 @@ export function Contracts() {
 
   useEffect(() => {
     apiGet('/api/properties?pageSize=100').then(r => handleApiResponse(r)).then((d) => setProperties((d.data || [] as Property[]))).catch(() => { crmToast.error(crmMessages.fetchFailed); });
-    apiGet('/api/users?role=CONSULTANT').then(r => handleApiResponse(r)).then(setConsultants as any).catch(() => { crmToast.error(crmMessages.fetchFailed); });
+    // handleApiResponse returns the envelope {data, pagination} — unwrap it or the
+    // filter panel's consultants.map crashes the whole module (TypeError).
+    apiGet('/api/users?role=CONSULTANT').then(r => handleApiResponse(r)).then((d: any) => setConsultants(Array.isArray(d) ? d : (d?.data || [] as User[]))).catch(() => { crmToast.error(crmMessages.fetchFailed); });
   }, []);
 
   const fetchData = useCallback(async () => {
@@ -238,7 +240,7 @@ export function Contracts() {
         {canExport(currentUser?.role) && <Button variant="outline" size="sm" onClick={handlePrint} className="hidden sm:flex border-crm-border bg-crm-surface text-muted-foreground hover:text-crm-primary hover:border-crm-primary/30 hover:bg-crm-primary/5 px-4 py-2.5 transition-all duration-300">
           <Printer className="w-4 h-4 ms-2" />چاپ
         </Button>}
-        {canExport(currentUser?.role) && <Button variant="outline" size="sm" onClick={() => { const moduleName = 'contracts'; apiGet(`/api/excel?module=${moduleName}&pageSize=100`).then(r => { if (!r.ok) { crmToast.error(crmMessages.exportFailed); return null; } return r.blob(); }).then(blob => { if (!blob) return; const url = window.URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `${moduleName}-export.xlsx`; a.click(); window.URL.revokeObjectURL(url); }); }} className="hidden sm:flex border-crm-border bg-crm-surface text-muted-foreground hover:text-crm-success hover:border-crm-success/30 hover:bg-crm-success/5 px-4 py-2.5 transition-all duration-300">
+        {canExport(currentUser?.role) && <Button variant="outline" size="sm" onClick={() => { const moduleName = 'contracts'; const xp = new URLSearchParams({ module: moduleName, pageSize: '100' }); if (search) xp.set('searchQuery', search); if (filters.status) xp.set('contractStatus', filters.status); if (filters.nearEndMonths) xp.set('nearEndMonths', filters.nearEndMonths); if (filters.propertyId) xp.set('propertyId', filters.propertyId); if (filters.consultantId) xp.set('consultantId', filters.consultantId); apiGet(`/api/excel?${xp.toString()}`).then(r => { if (!r.ok) { crmToast.error(crmMessages.exportFailed); return null; } return r.blob(); }).then(blob => { if (!blob) return; const url = window.URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `${moduleName}-export.xlsx`; a.click(); window.URL.revokeObjectURL(url); }); }} className="hidden sm:flex border-crm-border bg-crm-surface text-muted-foreground hover:text-crm-success hover:border-crm-success/30 hover:bg-crm-success/5 px-4 py-2.5 transition-all duration-300">
           <Download className="w-4 h-4 ms-2" />خروجی
         </Button>}
         <Button variant="ghost" size="icon" onClick={() => setViewMode(viewMode === 'table' ? 'card' : 'table')} className="hover:bg-crm-primary/5 rounded-lg" title={viewMode === 'table' ? 'نمایش کارد' : 'نمایش جدول'}>
@@ -292,7 +294,9 @@ export function Contracts() {
       )}
 
       {/* ═══ Group Actions ═══ */}
-      <GroupActions selectedItems={selectedItems} moduleType="contracts" onActionComplete={fetchData} disabledActions={isViewerOnly(currentUser?.role) ? ['status', 'consultant', 'archive', 'tag', 'followup', 'activate', 'delete'] : !canDelete(currentUser?.role) ? ['archive', 'delete'] : []} />
+      {/* Archive/activate are meaningless for contracts — the model has no isActive
+          field and archiving happens via the status flow (ARCHIVED). Disable them. */}
+      <GroupActions selectedItems={selectedItems} moduleType="contracts" onActionComplete={fetchData} disabledActions={[ ...(isViewerOnly(currentUser?.role) ? ['status', 'consultant', 'archive', 'tag', 'followup', 'activate', 'delete'] : []), ...(!canDelete(currentUser?.role) ? ['archive', 'delete'] : []), ...['archive', 'activate'] ]} />
 
       {/* ═══ Data Display ═══ */}
       {loading ? (
@@ -382,7 +386,7 @@ export function Contracts() {
                 {/* Actions */}
                 <div className="flex items-center gap-2">
                   {canEdit(currentUser?.role) && <button onClick={e => { e.stopPropagation(); setEditContract(c); }} className="flex-1 px-3 py-2 rounded-xl text-xs font-medium border border-border text-muted-foreground hover:text-emerald-700 hover:border-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 dark:hover:text-emerald-400 dark:hover:border-emerald-700 transition-all duration-200 flex items-center justify-center gap-1"><Pencil className="w-3 h-3" />ویرایش</button>}
-                  {canDelete(currentUser?.role) && <button onClick={e => { e.stopPropagation(); setDeleteContract(c.id); }} className="flex-1 px-3 py-2 rounded-xl text-xs font-medium border border-border text-muted-foreground hover:text-red-700 hover:border-red-300 hover:bg-red-50 dark:hover:bg-red-950/30 dark:hover:text-red-400 dark:hover:border-red-700 transition-all duration-200 flex items-center justify-center gap-1"><Trash2 className="w-3 h-3" />حذف</button>}
+                  {canDelete(currentUser?.role) && c.status === 'ARCHIVED' && <button onClick={e => { e.stopPropagation(); setDeleteContract(c.id); }} className="flex-1 px-3 py-2 rounded-xl text-xs font-medium border border-border text-muted-foreground hover:text-red-700 hover:border-red-300 hover:bg-red-50 dark:hover:bg-red-950/30 dark:hover:text-red-400 dark:hover:border-red-700 transition-all duration-200 flex items-center justify-center gap-1"><Trash2 className="w-3 h-3" />حذف</button>}
                 </div>
               </div>
             </motion.div>
@@ -430,7 +434,7 @@ export function Contracts() {
                   <td className="p-4">
                     <div className="flex gap-1.5">
                       {canEdit(currentUser?.role) && <button onClick={e => { e.stopPropagation(); setEditContract(c); }} className="p-1.5 rounded-lg text-xs border border-border text-muted-foreground hover:text-emerald-700 hover:border-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 dark:hover:text-emerald-400 dark:hover:border-emerald-700 transition-all duration-200 opacity-0 group-hover:opacity-100"><Pencil className="w-3.5 h-3.5" /></button>}
-                      {canDelete(currentUser?.role) && <button onClick={e => { e.stopPropagation(); setDeleteContract(c.id); }} className="p-1.5 rounded-lg text-xs border border-border text-muted-foreground hover:text-red-700 hover:border-red-300 hover:bg-red-50 dark:hover:bg-red-950/30 dark:hover:text-red-400 dark:hover:border-red-700 transition-all duration-200 opacity-0 group-hover:opacity-100"><Trash2 className="w-3.5 h-3.5" /></button>}
+                      {canDelete(currentUser?.role) && c.status === 'ARCHIVED' && <button onClick={e => { e.stopPropagation(); setDeleteContract(c.id); }} className="p-1.5 rounded-lg text-xs border border-border text-muted-foreground hover:text-red-700 hover:border-red-300 hover:bg-red-50 dark:hover:bg-red-950/30 dark:hover:text-red-400 dark:hover:border-red-700 transition-all duration-200 opacity-0 group-hover:opacity-100"><Trash2 className="w-3.5 h-3.5" /></button>}
                     </div>
                   </td>
                 </tr>
@@ -495,7 +499,7 @@ export function Contracts() {
                 <div className="flex gap-2 ms-auto">
                   {canExport(currentUser?.role) && <button onClick={printContractReceipt} className="px-3 py-1.5 rounded-md text-sm flex items-center gap-1 border border-blue-400/30 text-blue-600 hover:bg-blue-400/15 transition-all"><Receipt className="w-3 h-3" />رسید قرارداد</button>}
                   {canEdit(currentUser?.role) && <button onClick={() => { setEditContract(contractDetail); }} className="crm-btn-primary px-3 py-1.5 rounded-md text-sm flex items-center gap-1"><Pencil className="w-3 h-3" />ویرایش</button>}
-                  {canDelete(currentUser?.role) && <button onClick={() => setDeleteContract(contractDetail.id)} className="crm-btn-danger px-3 py-1.5 rounded-md text-sm flex items-center gap-1"><Trash2 className="w-3 h-3" />حذف</button>}
+                  {canDelete(currentUser?.role) && contractDetail.status === 'ARCHIVED' && <button onClick={() => setDeleteContract(contractDetail.id)} className="crm-btn-danger px-3 py-1.5 rounded-md text-sm flex items-center gap-1"><Trash2 className="w-3 h-3" />حذف</button>}
                 </div>
               </div>
 
