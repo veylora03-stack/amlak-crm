@@ -610,7 +610,7 @@ export function Contracts() {
           <DialogHeader>
             <DialogTitle className="crm-text-primary text-lg font-bold">⟨ ویرایش قرارداد ⟩</DialogTitle>
           </DialogHeader>
-          {editContract && <ContractForm onClose={() => { setEditContract(null); fetchData(); }} userId={currentUser?.id} editData={editContract} />}
+          {editContract && <ContractForm onClose={() => { setEditContract(null); fetchData(); }} onSaved={() => { setEditContract(null); setSelectedContract(null); setContractDetail(null); fetchData(); }} userId={currentUser?.id} editData={editContract} />}
         </DialogContent>
       </Dialog>
 

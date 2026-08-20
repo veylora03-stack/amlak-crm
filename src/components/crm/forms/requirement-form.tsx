@@ -22,6 +22,7 @@ interface RequirementFormProps {
   onClose: () => void;
   userId?: string;
   editData?: any;
+  onSaved?: () => void;
 }
 
 const STEPS = [
@@ -49,7 +50,7 @@ const AMENITY_ITEMS: [string, string][] = [
   ['petAllowed', 'حیوان خانگی'],
 ];
 
-export function RequirementForm({ onClose, userId, editData }: RequirementFormProps) {
+export function RequirementForm({ onClose, userId, editData, onSaved }: RequirementFormProps) {
   const [currentStep, setCurrentStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [regions, setRegions] = useState<Region[]>([]);
@@ -210,7 +211,7 @@ export function RequirementForm({ onClose, userId, editData }: RequirementFormPr
       const res = editData ? await apiPut(url, payload) : await apiPost(url, payload);
       await handleApiResponse(res);
       crmToast.success(editData ? crmMessages.updated(crmMessages.entities.requirement) : crmMessages.created(crmMessages.entities.requirement));
-      onClose();
+      if (onSaved) onSaved(); else onClose();
     } catch(e: any) { crmToast.error(e.message || crmMessages.serverError); } finally { setLoading(false); }
   };
 

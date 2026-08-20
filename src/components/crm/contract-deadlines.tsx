@@ -544,7 +544,7 @@ export function ContractDeadlines() {
           <DialogHeader>
             <DialogTitle className="crm-text-primary text-lg">جزئیات ملک</DialogTitle>
           </DialogHeader>
-          {selectedProperty && <PropertyDetail propertyId={selectedProperty} onClose={() => setSelectedProperty(null)} />}
+          {selectedProperty && <PropertyDetail propertyId={selectedProperty} onClose={() => setSelectedProperty(null)} onDeleted={() => { setSelectedProperty(null); fetchDeadlines(); }} />}
         </DialogContent>
       </Dialog>
 

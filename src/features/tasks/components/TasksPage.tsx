@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { CheckSquare, Plus, ListFilter, Calendar, AlertCircle, Clock } from 'lucide-react';
+import { CheckSquare, Plus, ListFilter, Calendar, AlertCircle, Clock, Inbox } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -71,6 +71,11 @@ export function TasksPage() {
   const upcomingTasks = tasks.filter(t => {
     if (!t.dueDate || t.status === 'DONE' || t.status === 'CANCELLED') return false;
     return new Date(t.dueDate) >= tomorrow;
+  });
+
+  const noDateTasks = tasks.filter(t => {
+    if (t.dueDate || t.status === 'DONE' || t.status === 'CANCELLED') return false;
+    return true;
   });
 
   // Fetch data
@@ -260,6 +265,17 @@ export function TasksPage() {
             </div>
           )}
 
+          {/* No-date section */}
+          {noDateTasks.length > 0 && (
+            <div>
+              <div className="flex items-center gap-2 mb-2">
+                <Inbox className="w-4 h-4 text-muted-foreground" />
+                <span className="text-xs font-medium text-muted-foreground">بدون تاریخ سررسید ({toPersianDigits(noDateTasks.length)})</span>
+              </div>
+              {renderTaskList(noDateTasks, '')}
+            </div>
+          )}
+
           {/* Completed/Cancelled tasks */}
           {tasks.filter(t => t.status === 'DONE' || t.status === 'CANCELLED').length > 0 && (
             <div>
@@ -314,7 +330,7 @@ export function TasksPage() {
 
       {/* Delete Confirmation */}
       {deleteConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setDeleteConfirm(null)}>
+        <div role="alertdialog" aria-modal="true" aria-label="حذف وظیفه" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setDeleteConfirm(null)}>
           <div className="bg-card rounded-xl p-6 max-w-sm w-full border border-border shadow-xl" onClick={(e) => e.stopPropagation()} dir="rtl">
             <h3 className="text-sm font-bold crm-text-primary mb-2">حذف وظیفه</h3>
             <p className="text-xs text-muted-foreground mb-4">آیا از حذف این وظیفه مطمئن هستید؟</p>

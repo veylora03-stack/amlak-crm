@@ -20,6 +20,7 @@ interface SalePropertyFormProps {
   onClose: () => void;
   userId?: string;
   editData?: any;
+  onSaved?: () => void;
 }
 
 const STEPS = [
@@ -50,7 +51,7 @@ const KITCHEN_TYPES: Record<string, string> = { OPEN: 'مدرن باز', CLOSED:
 const FLOOR_TYPES: Record<string, string> = { CERAMIC: 'سرامیک', STONE: 'سنگ', PARQUET: 'پارکت', MOSAIC: 'موزاییک', OTHER: 'دیگر' };
 const OCCUPANCY_MAP: Record<string, string> = { EMPTY: 'خالی', OWNER_OCCUPIED: 'سکونت مالک', TENANT_OCCUPIED: 'سکونت مستاجر', BEING_EVACUATED: 'در حال تخلیه', UNKNOWN: 'نامشخص' };
 
-export function SalePropertyForm({ onClose, userId, editData }: SalePropertyFormProps) {
+export function SalePropertyForm({ onClose, userId, editData, onSaved }: SalePropertyFormProps) {
   const [currentStep, setCurrentStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -263,7 +264,7 @@ export function SalePropertyForm({ onClose, userId, editData }: SalePropertyForm
       const res = editData ? await apiPut(url, payload) : await apiPost(url, payload);
       await handleApiResponse(res);
       crmToast.success(editData ? crmMessages.updated(crmMessages.entities.saleProperty) : crmMessages.created(crmMessages.entities.saleProperty));
-      onClose();
+      if (onSaved) onSaved(); else onClose();
     } catch(e: any) { crmToast.error(e.message || crmMessages.serverError); } finally { setLoading(false); }
   };
 

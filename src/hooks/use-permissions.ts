@@ -6,6 +6,7 @@
 // The permission matrix is duplicated here (mirroring auth.ts) to avoid
 // importing server-side Node.js crypto/Prisma code into client bundles.
 
+import { useMemo } from 'react';
 import { useCRMStore } from '@/lib/store';
 import type { V11PermissionKey } from '@/types/crm-v11';
 
@@ -122,6 +123,11 @@ export function checkPermission(userRole: string | undefined | null, permission:
 
 export function usePermissions() {
   const role = useCRMStore((s) => s.currentUser?.role);
+
+  // Memoize on role: every convenience function must keep a STABLE identity
+  // across renders (consumers use them in useEffect dependency arrays — an
+  // identity that changes per render causes infinite refetch loops).
+  return useMemo(() => {
 
   /**
    * Check if the current user has a specific permission.
@@ -349,4 +355,5 @@ export function usePermissions() {
     canManageDeals,
     isAdminOrManager,
   };
+  }, [role]);
 }

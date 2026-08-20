@@ -20,6 +20,7 @@ interface ContractFormProps {
   onClose: () => void;
   userId?: string;
   editData?: any;
+  onSaved?: () => void;
 }
 
 const STEPS = [
@@ -32,7 +33,7 @@ const PAYMENT_MAP: Record<string, string> = {
   CASH: 'نقد', BANK_TRANSFER: 'کارت به کارت', CARD: 'کارت', CHECK: 'چک', BANK_DRAFT: 'سفته', OTHER: 'دیگر'
 };
 
-export function ContractForm({ onClose, userId, editData }: ContractFormProps) {
+export function ContractForm({ onClose, userId, editData, onSaved }: ContractFormProps) {
   const [currentStep, setCurrentStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [users, setUsers] = useState<User[]>([]);
@@ -193,7 +194,7 @@ export function ContractForm({ onClose, userId, editData }: ContractFormProps) {
       const res = editData ? await apiPut(url, payload) : await apiPost(url, payload);
       await handleApiResponse(res);
       crmToast.success(editData ? crmMessages.updated(crmMessages.entities.contract) : crmMessages.created(crmMessages.entities.contract));
-      onClose();
+      if (onSaved) onSaved(); else onClose();
     } catch(e: any) { crmToast.error(e.message || crmMessages.serverError); } finally { setLoading(false); }
   };
 

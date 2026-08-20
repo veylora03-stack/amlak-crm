@@ -16,7 +16,7 @@ import { motion } from 'framer-motion';
 import { AnimatedInputWrapper } from '../animations-input';
 import type { Customer, Neighborhood, Region, User } from '@/types/crm-core';
 
-interface Props { onClose: () => void; editData?: any; userId?: string; }
+interface Props { onClose: () => void; editData?: any; userId?: string; onSaved?: () => void; }
 
 const STEPS = [
   { key: 1, label: 'مالک و پایه' },
@@ -32,7 +32,7 @@ const KITCHEN_TYPES: Record<string, string> = { OPEN: 'مدرن باز', CLOSED:
 const FLOOR_TYPES: Record<string, string> = { CERAMIC: 'سرامیک', STONE: 'سنگ', PARQUET: 'پارکت', MOSAIC: 'موزاییک', OTHER: 'دیگر' };
 const OCCUPANCY_MAP: Record<string, string> = { EMPTY: 'خالی', OWNER_OCCUPIED: 'مالک ساکن', TENANT_OCCUPIED: 'مستأجر ساکن', BEING_EVACUATED: 'در حال تخلیه', UNKNOWN: 'نامشخص' };
 
-export function RentalPropertyForm({ onClose, editData, userId }: Props) {
+export function RentalPropertyForm({ onClose, editData, userId, onSaved }: Props) {
   const [currentStep, setCurrentStep] = useState(1);
   const [saving, setSaving] = useState(false);
   const [regions, setRegions] = useState<Region[]>([]);
@@ -271,7 +271,9 @@ export function RentalPropertyForm({ onClose, editData, userId }: Props) {
       const res = editData ? await apiPut(`/api/properties/${editData.id}`, body) : await apiPost('/api/properties', body);
       await handleApiResponse(res);
       crmToast.success(editData ? crmMessages.updated(crmMessages.entities.rentalProperty) : crmMessages.created(crmMessages.entities.rentalProperty));
-      onClose();
+      // onSaved lets the host distinguish a successful save from a cancel
+      // (e.g. close the detail view after saving instead of reopening it).
+      if (onSaved) onSaved(); else onClose();
     } catch (e: any) { crmToast.error(e.message || crmMessages.saveFailed); }
     finally { setSaving(false); }
   };

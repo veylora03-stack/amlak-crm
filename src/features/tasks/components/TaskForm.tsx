@@ -130,7 +130,7 @@ export function TaskForm({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => onOpenChange(false)}>
+    <div role="dialog" aria-modal="true" aria-label="ثبت وظیفه جدید" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => onOpenChange(false)}>
       <div
         className="bg-card rounded-xl p-6 max-w-lg w-full border border-border shadow-xl max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}

@@ -83,9 +83,11 @@ interface PropertyDetailProps {
   propertyId: string;
   onClose?: () => void;
   onEdit?: () => void;
+  /** Called after a successful delete, so the host can refresh its list. */
+  onDeleted?: () => void;
 }
 
-export function PropertyDetail({ propertyId, onClose, onEdit }: PropertyDetailProps) {
+export function PropertyDetail({ propertyId, onClose, onEdit, onDeleted }: PropertyDetailProps) {
   const [property, setProperty] = useState<Property | null>(null);
   const [loading, setLoading] = useState(true);
   const [contactLogs, setContactLogs] = useState<ContactLog[]>([]);
@@ -657,7 +659,11 @@ export function PropertyDetail({ propertyId, onClose, onEdit }: PropertyDetailPr
                 await handleApiResponse(await apiDelete(`/api/properties/${propertyId}`));
                 crmToast.success(crmMessages.deleted(crmMessages.entities.property));
                 setDeleteConfirm(false);
-                if (onClose) onClose();
+                // onDeleted lets the host refresh its list after a successful
+                // delete (it is responsible for closing the dialog itself);
+                // otherwise fall back to the plain onClose behavior.
+                if (onDeleted) onDeleted();
+                else if (onClose) onClose();
               } catch { crmToast.error(crmMessages.deleteFailed); }
             }}>حذف</AlertDialogAction>
           </AlertDialogFooter>

@@ -738,7 +738,7 @@ export function Requirements() {
           <DialogHeader>
             <DialogTitle className="crm-text-primary text-lg font-bold">⟨ ویرایش درخواست ⟩</DialogTitle>
           </DialogHeader>
-          {editReq && <RequirementForm onClose={() => { setEditReq(null); fetchData(); }} userId={currentUser?.id} editData={editReq} />}
+          {editReq && <RequirementForm onClose={() => { setEditReq(null); fetchData(); }} onSaved={() => { setEditReq(null); setSelectedReq(null); fetchData(); }} userId={currentUser?.id} editData={editReq} />}
         </DialogContent>
       </Dialog>
 

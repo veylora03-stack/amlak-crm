@@ -793,7 +793,7 @@ export function RentalProperties() {
               {selectedProperty && (() => { const prop = properties.find(pp => pp.id === selectedProperty); return prop && canExport(currentUser?.role) ? <Button variant="outline" size="sm" onClick={() => printPropertyReceipt(prop)} className="text-xs px-3 py-1 border-blue-400/30 text-blue-600 hover:bg-blue-400/10"><Printer className="w-3 h-3 ms-1" />رسید</Button> : null; })()}
             </DialogTitle>
           </DialogHeader>
-          {selectedProperty && <PropertyDetail propertyId={selectedProperty} onClose={() => setSelectedProperty(null)} onEdit={() => { const prop = properties.find(p => p.id === selectedProperty); if (prop) setEditProperty(prop); }} />}
+          {selectedProperty && <PropertyDetail propertyId={selectedProperty} onClose={() => setSelectedProperty(null)} onEdit={() => { const prop = properties.find(p => p.id === selectedProperty); if (prop) setEditProperty(prop); }} onDeleted={() => { setSelectedProperty(null); fetchProperties(); }} />}
         </DialogContent>
       </Dialog>
 
@@ -803,7 +803,7 @@ export function RentalProperties() {
           <DialogHeader>
             <DialogTitle className="crm-text-primary text-lg font-bold">ویرایش ملک اجاره‌ای</DialogTitle>
           </DialogHeader>
-          {editProperty && <RentalPropertyForm onClose={() => { setEditProperty(null); fetchProperties(); }} editData={editProperty} />}
+          {editProperty && <RentalPropertyForm onClose={() => { setEditProperty(null); fetchProperties(); }} onSaved={() => { setEditProperty(null); setSelectedProperty(null); fetchProperties(); }} editData={editProperty} />}
         </DialogContent>
       </Dialog>
 

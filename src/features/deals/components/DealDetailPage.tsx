@@ -230,7 +230,7 @@ export function DealDetailPage({ dealId, onBack, onDealUpdated }: DealDetailPage
 
       {/* Delete Confirmation */}
       {deleteConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setDeleteConfirm(false)}>
+        <div role="alertdialog" aria-modal="true" aria-label="حذف معامله" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setDeleteConfirm(false)}>
           <div className="bg-card rounded-xl p-6 max-w-sm w-full border border-border shadow-xl" onClick={(e) => e.stopPropagation()} dir="rtl">
             <h3 className="text-sm font-bold crm-text-primary mb-2">حذف معامله</h3>
             <p className="text-xs text-muted-foreground mb-4">آیا از حذف معامله «{deal.title}» مطمئن هستید؟ این عمل قابل بازگشت نیست.</p>
