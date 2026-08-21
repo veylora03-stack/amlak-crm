@@ -488,6 +488,7 @@ export async function POST(request: NextRequest) {
         regionLookup.set(rr.requirementId, existing);
       }
 
+      const upsertPromises = [];
       for (const req of activeRequirements) {
         // Pre-filter: property type must match (or requirement has no type constraint)
         if (!req.propertyType || req.propertyType === property.propertyType) {
@@ -532,8 +533,7 @@ export async function POST(request: NextRequest) {
 
           // Only create matches with a meaningful score (>= 30)
           if (matchResult.score >= 30) {
-            // ── M8 FIX: Use unique composite key for upsert instead of custom id ──
-            await db.propertyMatch.upsert({
+            upsertPromises.push(db.propertyMatch.upsert({
               where: { requirementId_propertyId: { requirementId: req.id, propertyId: property.id } },
               update: {
                 matchScore: matchResult.score,
@@ -551,9 +551,13 @@ export async function POST(request: NextRequest) {
                 matchReason: matchResult.matchReason,
                 status: 'proposed',
               },
-            });
+            }));
           }
         }
+      }
+
+      if (upsertPromises.length > 0) {
+        await db.$transaction(upsertPromises);
       }
     };
 
