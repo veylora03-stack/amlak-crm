@@ -472,77 +472,69 @@ export async function POST(request: NextRequest) {
         regionLookup.set(rr.requirementId, existing);
       }
 
-      const upsertPromises = [];
-      for (const req of activeRequirements) {
-        // Pre-filter: property type must match (or requirement has no type constraint)
-        if (!req.propertyType || req.propertyType === property.propertyType) {
-          const reqRegionIds = regionLookup.get(req.id) || [];
-
-          // Calculate match score using the weighted scoring algorithm
-          const matchResult = calculateMatchScore(
-            {
-              propertyType: property.propertyType,
-              listingType: property.listingType,
-              regionId: property.regionId,
-              buildingArea: property.buildingArea,
-              bedrooms: property.bedrooms,
-              rentalInfo: completeProperty?.rentalInfo
-                ? {
-                    mortgageAmount: completeProperty.rentalInfo.mortgageAmount ?? null,
-                    rentAmount: completeProperty.rentalInfo.rentAmount ?? null,
-                  }
-                : null,
-              saleInfo: completeProperty?.saleInfo
-                ? {
-                    totalPrice: completeProperty.saleInfo.totalPrice ?? null,
-                  }
-                : null,
-            },
-            {
-              requirementType: req.requirementType,
-              propertyType: req.propertyType,
-              minArea: req.minArea,
-              maxArea: req.maxArea,
-              minBedrooms: req.minBedrooms,
-              maxBedrooms: req.maxBedrooms,
-              minBuyBudget: req.minBuyBudget,
-              maxBuyBudget: req.maxBuyBudget,
-              minMortgage: req.minMortgage,
-              maxMortgage: req.maxMortgage,
-              minRent: req.minRent,
-              maxRent: req.maxRent,
-              regionIds: reqRegionIds,
-            },
-          );
-
-          // Only create matches with a meaningful score (>= 30)
-          if (matchResult.score >= 30) {
-            upsertPromises.push(db.propertyMatch.upsert({
-              where: { requirementId_propertyId: { requirementId: req.id, propertyId: property.id } },
-              update: {
-                matchScore: matchResult.score,
-                matchedCriteria: JSON.stringify(matchResult.matchedCriteria),
-                unmatchedCriteria: JSON.stringify(matchResult.unmatchedCriteria),
-                matchReason: matchResult.matchReason,
-                status: 'proposed',
+      // Use interactive transaction — array form not supported in SQLite
+      await db.$transaction(async (tx) => {
+        for (const req of activeRequirements) {
+          if (!req.propertyType || req.propertyType === property.propertyType) {
+            const reqRegionIds = regionLookup.get(req.id) || [];
+            const matchResult = calculateMatchScore(
+              {
+                propertyType: property.propertyType,
+                listingType: property.listingType,
+                regionId: property.regionId,
+                buildingArea: property.buildingArea,
+                bedrooms: property.bedrooms,
+                rentalInfo: completeProperty?.rentalInfo
+                  ? {
+                      mortgageAmount: completeProperty.rentalInfo.mortgageAmount ?? null,
+                      rentAmount: completeProperty.rentalInfo.rentAmount ?? null,
+                    }
+                  : null,
+                saleInfo: completeProperty?.saleInfo
+                  ? { totalPrice: completeProperty.saleInfo.totalPrice ?? null }
+                  : null,
               },
-              create: {
-                requirementId: req.id,
-                propertyId: property.id,
-                matchScore: matchResult.score,
-                matchedCriteria: JSON.stringify(matchResult.matchedCriteria),
-                unmatchedCriteria: JSON.stringify(matchResult.unmatchedCriteria),
-                matchReason: matchResult.matchReason,
-                status: 'proposed',
+              {
+                requirementType: req.requirementType,
+                propertyType: req.propertyType,
+                minArea: req.minArea,
+                maxArea: req.maxArea,
+                minBedrooms: req.minBedrooms,
+                maxBedrooms: req.maxBedrooms,
+                minBuyBudget: req.minBuyBudget,
+                maxBuyBudget: req.maxBuyBudget,
+                minMortgage: req.minMortgage,
+                maxMortgage: req.maxMortgage,
+                minRent: req.minRent,
+                maxRent: req.maxRent,
+                regionIds: reqRegionIds,
               },
-            }));
+            );
+
+            if (matchResult.score >= 30) {
+              await tx.propertyMatch.upsert({
+                where: { requirementId_propertyId: { requirementId: req.id, propertyId: property.id } },
+                update: {
+                  matchScore: matchResult.score,
+                  matchedCriteria: JSON.stringify(matchResult.matchedCriteria),
+                  unmatchedCriteria: JSON.stringify(matchResult.unmatchedCriteria),
+                  matchReason: matchResult.matchReason,
+                  status: 'proposed',
+                },
+                create: {
+                  requirementId: req.id,
+                  propertyId: property.id,
+                  matchScore: matchResult.score,
+                  matchedCriteria: JSON.stringify(matchResult.matchedCriteria),
+                  unmatchedCriteria: JSON.stringify(matchResult.unmatchedCriteria),
+                  matchReason: matchResult.matchReason,
+                  status: 'proposed',
+                },
+              });
+            }
           }
         }
-      }
-
-      if (upsertPromises.length > 0) {
-        await db.$transaction(upsertPromises);
-      }
+      });
     };
 
     // Fire and forget — don't await; response is sent immediately
