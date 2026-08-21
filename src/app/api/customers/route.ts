@@ -34,104 +34,30 @@ const log = createLogger('Customers');
 
 export async function GET(request: NextRequest) {
   try {
-    // ── FIX 1: Auth + permission check ──
-    const authResult = await requirePermission(request, 'CUSTOMER_READ');
-    if (authResult instanceof NextResponse) return authResult;
-    const { userId, role } = authResult;
-
-    const params = getSearchParams(request);
-    const { page, pageSize, skip, take } = getPaginationParams(request);
-
-    // ── FIX 4: Boolean filter using getBooleanFilter ──
-    const isDeleted = getBooleanFilter(params, 'isDeleted');
-    const includeInactive = getBooleanFilter(params, 'includeInactive');
-
-    // Build filter conditions
-    const where: Record<string, unknown> = {};
-
-    // If explicitly asking for deleted items (archive)
-    if (isDeleted === true) {
-      where.deletedAt = { not: null };
-    } else if (isDeleted === false || isDeleted === undefined) {
-      // Default: exclude deleted; isDeleted=false explicitly means "not deleted"
-      where.deletedAt = null;
-    }
-
-    // If not including inactive, filter active only
-    if (!includeInactive && !isDeleted) {
-      where.isActive = true;
-    }
-
     // ── FIX 10: Consultant/Viewer scope — only see own customers ──
-    if(role==='CONSULTANT'||role==='VIEWER'){ where.OR = [{createdById: userId}, {divarInfo: {consultantId: userId}}, {internalInfo: {consultantId: userId}}]; }
+    const roleScope = (role === 'CONSULTANT' || role === 'VIEWER') ? { OR: [{createdById: userId}, {divarInfo: {consultantId: userId}}, {internalInfo: {consultantId: userId}}] } : null;
 
     // ── FIX 8: Source filter (one-to-one relation) ──
     const source = params.get('source');
     if (source) {
-      where.source = { source };
-    }
-
-    // ── FIX 13: Search + source interaction ──
-    // When both search (OR conditions) and source (relation filter) are present,
-    // combine them with AND instead of letting Prisma merge OR at top level.
-    const search = params.get('search');
-    const searchBy = params.get('searchBy') || 'all'; // 'code' | 'name' | 'phone' | 'all'
-    if (search) {
-      // Build search conditions based on searchBy parameter
-      let searchOrConditions: Record<string, unknown>[];
-      if (searchBy === 'code') {
-        searchOrConditions = [
-          { code: { contains: search } },
-        ];
-      } else if (searchBy === 'name') {
-        searchOrConditions = [
-          { fullName: { contains: search } },
-          { firstName: { contains: search } },
-          { lastName: { contains: search } },
-        ];
-      } else if (searchBy === 'phone') {
-        // Phone fields are encrypted — search by phoneHash for exact match
-        const normalizedSearch = search.replace(/\D/g, '');
-        const searchHash = hashField(normalizedSearch);
-        searchOrConditions = [
-          { phoneHash: searchHash },
-        ];
-      } else {
-        // 'all' — search across searchable fields
-        // NOTE: phonePrimary/phoneSecondary are encrypted and cannot be searched with contains.
-        // If the search query looks like a phone number (all digits, length > 8), also search by phoneHash.
-        // C7 FIX: nationalId is now encrypted — use nationalIdHash for exact match
-        // when the search looks like a national ID (all digits, length 10 for Iran)
-        searchOrConditions = [
-          { fullName: { contains: search } },
-          { firstName: { contains: search } },
-          { lastName: { contains: search } },
-          { code: { contains: search } },
-        ];
-        const normalizedSearch = search.replace(/\D/g, '');
-        // Phone search: if looks like a phone number (digits, length > 8)
-        if (normalizedSearch.length > 8 && /^\d+$/.test(normalizedSearch)) {
-          searchOrConditions.push({ phoneHash: hashField(normalizedSearch) });
-        }
-        // National ID search: if looks like an Iranian national ID (exactly 10 digits)
-        if (normalizedSearch.length === 10 && /^\d{10}$/.test(normalizedSearch)) {
-          searchOrConditions.push({ nationalIdHash: hashField(normalizedSearch) });
-        }
-      }
-      const searchConditions = { OR: searchOrConditions };
-
-      if (source) {
         // Both search AND source present: combine with AND
         // Remove the top-level source since we're rebuilding the filter
         delete where.source;
-        where.AND = [
-          searchConditions,
-          { source: { source } },
-        ];
+        if (roleScope) {
+          where.AND = [roleScope, searchConditions, { source: { source } }];
+        } else {
+          where.AND = [searchConditions, { source: { source } }];
+        }
       } else {
         // Only search: use OR directly
-        where.OR = searchConditions.OR;
+        if (roleScope) {
+          where.AND = [roleScope, searchConditions];
+        } else {
+          where.OR = searchConditions.OR;
+        }
       }
+    } else if (roleScope) {
+      Object.assign(where, roleScope);
     }
 
     // Region filter
