@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { requirePermission, AUDIT_ACTIONS, createAuditLog, getBooleanFilter, getPaginationParams, getOrderBy, getSearchParams, paginatedResponse, parseBigIntFilter, safeParseInt, createWithCode, jsonResponse, errorResponse, JsonParseError, parseRequestBody, validateEnum } from '@/lib/api-helpers';
+import { requirePermission, AUDIT_ACTIONS, createAuditLog, getBooleanFilter, getPaginationParams, getOrderBy, getSearchParams, paginatedResponse, parseBigIntFilter, safeParseInt, createWithCode, jsonResponse, errorResponse, JsonParseError, parseRequestBody, validateEnum, validateActiveFK } from '@/lib/api-helpers';
 import { NextRequest, NextResponse } from 'next/server';
 import { createLogger } from '@/lib/logger';
 import { ERRORS } from '@/lib/errors';
@@ -299,32 +299,16 @@ export async function POST(request: NextRequest) {
       || validateEnum('نوع سند', body.saleInfo?.deedType, 'deedType');
     if (enumErr) return enumErr;
 
-    // ── FOREIGN KEY VALIDATION ──
-    const regionExists = await db.region.findUnique({ where: { id: body.regionId } });
-    if (!regionExists) {
-      return errorResponse('منطقه مشخص شده وجود ندارد', 400);
-    }
-
-    if (body.neighborhoodId) {
-      const neighborhoodExists = await db.neighborhood.findUnique({ where: { id: body.neighborhoodId } });
-      if (!neighborhoodExists) {
-        return errorResponse('محله مشخص شده وجود ندارد', 400);
-      }
-    }
-
-    if (body.landlordId) {
-      const landlordExists = await db.customer.findUnique({ where: { id: body.landlordId } });
-      if (!landlordExists) {
-        return errorResponse('مشتری (موجر) مشخص شده وجود ندارد', 400);
-      }
-    }
-
-    if (body.consultantId) {
-      const consultantExists = await db.user.findUnique({ where: { id: body.consultantId } });
-      if (!consultantExists) {
-        return errorResponse('مشاور مشخص شده وجود ندارد', 400);
-      }
-    }
+        // ── FOREIGN KEY VALIDATION ──
+    // Run FK validations concurrently to prevent SQLite single-writer lock contention
+    const fkErrors = await Promise.all([
+      validateActiveFK(db.region, body.regionId, 'منطقه'),
+      body.neighborhoodId ? validateActiveFK(db.neighborhood, body.neighborhoodId, 'محله') : Promise.resolve(null),
+      body.landlordId ? validateActiveFK(db.customer, body.landlordId, 'مشتری (موجر)') : Promise.resolve(null),
+      body.consultantId ? validateActiveFK(db.user, body.consultantId, 'مشاور') : Promise.resolve(null),
+    ]);
+    const fkError = fkErrors.find(e => e !== null);
+    if (fkError) return fkError;
 
     // ── H3+H4 FIX: Use createWithCode for retry + transaction for atomic creation ──
     const createdById = userId;
@@ -568,8 +552,18 @@ export async function POST(request: NextRequest) {
     const decryptedCompleteProperty = decryptPropertyFields(completeProperty);
 
     return jsonResponse(decryptRelatedEntities(decryptedCompleteProperty), 201);
-  } catch (error) {
+  } catch (error: any) {
     if (error instanceof JsonParseError) return errorResponse(error.message, 400);
+    if (error?.code === 'P2003') {
+      const field = error.meta?.field_name;
+      const fkMessages: Record<string, string> = {
+        regionId: 'منطقه مشخص شده وجود ندارد یا نامعتبر است',
+        neighborhoodId: 'محله مشخص شده وجود ندارد یا نامعتبر است',
+        landlordId: 'مشتری (موجر) مشخص شده وجود ندارد یا نامعتبر است',
+        consultantId: 'مشاور مشخص شده وجود ندارد یا نامعتبر است',
+      };
+      return errorResponse(fkMessages[field] || 'کلید خارجی نامعتبر است', 400);
+    }
     log.error('Properties POST error:', error);
     return errorResponse('خطا در ایجاد ملک جدید', 500);
   }
