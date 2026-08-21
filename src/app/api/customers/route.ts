@@ -63,9 +63,7 @@ export async function GET(request: NextRequest) {
     }
 
     // ── FIX 10: Consultant/Viewer scope — only see own customers ──
-    if (role === 'CONSULTANT' || role === 'VIEWER') {
-      where.createdById = userId;
-    }
+    if(role==='CONSULTANT'||role==='VIEWER'){ where.OR = [{createdById: userId}, {divarInfo: {consultantId: userId}}, {internalInfo: {consultantId: userId}}]; }
 
     // ── FIX 8: Source filter (one-to-one relation) ──
     const source = params.get('source');

@@ -328,7 +328,7 @@ export async function POST(request: NextRequest) {
 
     // ── H3+H4 FIX: Use createWithCode for retry + transaction for atomic creation ──
     const createdById = userId;
-    const consultantId = body.consultantId || (role === 'CONSULTANT' ? userId : null);
+    const consultantId = role === 'CONSULTANT' ? userId : (body.consultantId || null);
 
     // Encrypt sensitive fields before saving
     const encryptedBody = encryptPropertyFields(body);
