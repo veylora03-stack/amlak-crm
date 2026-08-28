@@ -1,5 +1,44 @@
 import type { NextConfig } from "next";
 
+// ── FIX (BUG-013) + P3: page security headers ──
+// Modern browsers honor CSP `frame-ancestors` over the older X-Frame-Options
+// header, so we set both consistently. Allowing framing is necessary for the
+// live preview iframe and for legitimate embedding (SSO/portal).
+function getFrameAncestors(): string {
+  const overrides = (process.env.CSP_FRAME_ANCESTORS || "").trim();
+  if (overrides) return overrides;
+  // Dev/preview must be embeddable; production stays same-origin-only by default.
+  return process.env.NODE_ENV === "production" ? "'self'" : "*";
+}
+
+function getXFrameOptions(): string {
+  const override = (process.env.CSP_FRAME_ANCESTORS || "").trim();
+  // If a cross-origin allowlist is configured, X-Frame-Options cannot express it
+  // (it only supports DENY/SAMEORIGIN), so rely on CSP frame-ancestors alone.
+  if (override) return "";
+  return process.env.NODE_ENV === "production" ? "SAMEORIGIN" : "";
+}
+
+// Page-level security headers (pages pass through the proxy's early NextResponse.next(),
+// so this static config is the actual source of page headers). The CSP emitted here
+// intentionally contains ONLY `frame-ancestors` (no `default-src`/`script-src`):
+// setting `default-src 'self'` here would block the inline theme <script> in
+// layout.tsx and Next's own inline hydration scripts, because next.config headers
+// cannot carry a per-request nonce. The API routes get their full CSP from the proxy.
+function buildFrameHeaders(): { key: string; value: string }[] {
+  const headers: { key: string; value: string }[] = [];
+  const xfo = getXFrameOptions();
+  if (xfo) headers.push({ key: 'X-Frame-Options', value: xfo });
+  headers.push({ key: 'Content-Security-Policy', value: `frame-ancestors ${getFrameAncestors()}` });
+  // ── FIX (P3): HSTS on pages in production (proxy already does this for API routes,
+  //   but pages pass through to the static headers below). HSTS is HTTPS-only, so it
+  //   is set only when NODE_ENV=production.
+  if (process.env.NODE_ENV === 'production') {
+    headers.push({ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains; preload' });
+  }
+  return headers;
+}
+
 // NOTE: dev/build scripts (package.json) run Next with `--webpack` because Turbopack
 // (the Next 16 default) deterministically corrupts the generated CSS for Tailwind v4.1
 // `data-[state=...]:fade-in-0/fade-out-0` arbitrary variants on this machine (NUL bytes
@@ -49,7 +88,15 @@ const nextConfig: NextConfig = {
       source: '/(.*)',
       headers: [
         { key: 'X-Content-Type-Options', value: 'nosniff' },
-        { key: 'X-Frame-Options', value: 'DENY' },
+        // ── FIX (BUG-013): X-Frame-Options: DENY broke iframe embedding, which
+        //   blocked the live preview and any SSO/portal that embeds the CRM.
+        //   Keep the site clickjacking-safe but allow legitimate embedding:
+        //   - Production (default): SAMEORIGIN — only this site may frame it.
+        //   - Dev (default):        allow framing so the live preview works.
+        //   Override with CSP_FRAME_ANCESTORS (space-separated origins), e.g.
+        //   'https://app.crm.example.com https://admin.example.com'.
+        // An empty value means "omit" — build the array without invalid empty headers.
+        ...buildFrameHeaders(),
         { key: 'X-XSS-Protection', value: '0' },
         { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },

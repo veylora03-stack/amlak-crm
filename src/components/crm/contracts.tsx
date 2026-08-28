@@ -21,6 +21,7 @@ import { formatMoneyShort, formatDate, formatRemainingTime, getRemainingDays, CO
 import { Plus, Search, Filter, FileText, ChevronLeft, ChevronRight, Printer, Download, Pencil, Trash2, LayoutGrid, List, Receipt } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { clientLog } from '@/lib/client-log';
 
 export function Contracts() {
   const [contracts, setContracts] = useState<RentalContract[]>([]);
@@ -174,7 +175,7 @@ export function Contracts() {
       const data = await handleApiResponse(await apiGet(`/api/contracts?${params.toString()}`));
       setContracts((data.data || [] as RentalContract[]));
       setTotal((data.total || 0 as number));
-    } catch(e) { console.error(e); crmToast.error(crmMessages.fetchFailed); } finally { setLoading(false); }
+    } catch(e) { clientLog.error(e); crmToast.error(crmMessages.fetchFailed); } finally { setLoading(false); }
   }, [page, pageSize, search, filters]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
@@ -185,7 +186,7 @@ export function Contracts() {
     try {
       const data = await handleApiResponse(await apiGet(`/api/contracts/${id}`));
       setContractDetail(data as any);
-    } catch(e) { console.error(e); crmToast.error(crmMessages.fetchFailed); }
+    } catch(e) { clientLog.error(e); crmToast.error(crmMessages.fetchFailed); }
   };
 
   useEffect(() => { if (selectedContract) fetchContractDetail(selectedContract); }, [selectedContract]);

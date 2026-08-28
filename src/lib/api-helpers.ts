@@ -8,15 +8,22 @@ import { ERRORS } from '@/lib/errors';
 
 /** Get session user info from request (middleware injects x-session-* headers) */
 const log = createLogger('APIHelpers');
-export function getSessionFromRequest(request: NextRequest): { userId: string; role: string } | null {
+export function getSessionFromRequest(request: NextRequest): { userId: string; role: string; mustChangePassword: boolean } | null {
   const userId = request.headers.get('x-session-userid');
   const role = request.headers.get('x-session-role');
   if (!userId || !role) return null;
-  return { userId, role };
+  const mustChangePassword = request.headers.get('x-session-mustchange') === '1';
+  return { userId, role, mustChangePassword };
+}
+
+export interface SessionUser {
+  userId: string;
+  role: string;
+  mustChangePassword: boolean;
 }
 
 /** Require authentication — returns user info or sends 401 error response */
-export async function requireAuth(request: NextRequest): Promise<{ userId: string; role: string } | NextResponse> {
+export async function requireAuth(request: NextRequest): Promise<{ userId: string; role: string; mustChangePassword: boolean } | NextResponse> {
   // First try middleware-injected headers (fastest path)
   const fromHeaders = getSessionFromRequest(request);
   if (fromHeaders) return fromHeaders;
@@ -24,16 +31,36 @@ export async function requireAuth(request: NextRequest): Promise<{ userId: strin
   // Fallback: verify token directly (for cases where middleware didn't run)
   const user = await getSessionUser(request);
   if (!user) return authErrorResponse();
-  return { userId: user.id, role: user.role };
+  return { userId: user.id, role: user.role, mustChangePassword: user.mustChangePassword };
 }
 
-/** Require specific permission — returns user info or sends 403 error */
+/**
+ * Require specific permission — returns user info or sends 403 error.
+ *
+ * Also enforces the forced first-login password change: a user whose session
+ * token has mustChangePassword=true is blocked from every protected route EXCEPT
+ * `/api/auth/change-password` (which doesn't go through requirePermission and is
+ * handled directly by getSessionUser). This closes the gap where a user could
+ * skip the change-password screen and call any data endpoint directly.
+ */
 export async function requirePermission(
   request: NextRequest,
   permission: keyof typeof PERMISSIONS
-): Promise<{ userId: string; role: string } | NextResponse> {
+): Promise<SessionUser | NextResponse> {
   const authResult = await requireAuth(request);
   if (authResult instanceof NextResponse) return authResult; // 401
+
+  if (authResult.mustChangePassword) {
+    const path = request.nextUrl.pathname;
+    // The change-password endpoint itself must stay reachable, but it is handled
+    // by getSessionUser directly, so this guard only ever blocks data endpoints.
+    if (path !== '/api/auth/change-password') {
+      return NextResponse.json(
+        { error: 'برای ادامه ابتدا باید رمز عبور خود را تغییر دهید' },
+        { status: 403 }
+      );
+    }
+  }
 
   if (!hasPermission(authResult.role, permission)) {
     return permissionErrorResponse();
@@ -191,20 +218,34 @@ export function parseBigIntFilter(value: string | null): bigint | undefined {
 // ── M4 FIX: Iran timezone helper — UTC+3:30 ──
 // All date boundary comparisons (today, tomorrow, overdue) should use Iran timezone
 // instead of server-local time. Iran's offset is +3:30 (no DST).
+//
+// BUGFIX: The previous implementation called `setHours(0,0,0,0)` on a Date object,
+// which applies the *server's* local timezone — so on any host that is not Tehran
+// (e.g. a Docker container defaulting to UTC) the "today / tomorrow" boundaries
+// shifted by ~3.5 hours, making the follow-up/task "today" and "overdue" filters
+// wrong. This version computes the Iranian midnight boundary purely in the UTC
+// epoch (no dependence on `getTimezoneOffset()` or `setHours()`), so it is correct
+// regardless of the host timezone.
+const IRAN_UTC_OFFSET_MS = (3 * 60 + 30) * 60 * 1000; // UTC+3:30, no DST
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 export function getIranToday(): { today: Date; tomorrow: Date; now: Date } {
   const now = new Date();
-  // Iran Standard Time: UTC+3:30
-  const iranOffsetMs = (3 * 60 + 30) * 60 * 1000;
-  const utcTime = now.getTime() + now.getTimezoneOffset() * 60 * 1000;
-  const iranTime = new Date(utcTime + iranOffsetMs);
 
-  const today = new Date(iranTime);
-  today.setHours(0, 0, 0, 0);
+  // Shift the current UTC instant into the Iranian wall-clock scale, find the
+  // start of that Iranian day in the shifted scale, then shift back to the real
+  // UTC instant of Iranian 00:00. `today`/`tomorrow` are therefore ordinary ISO
+  // Dates (UTC) representing Iranian day boundaries, comparable against the DB's
+  // DateTime values.
+  const shifted = now.getTime() + IRAN_UTC_OFFSET_MS;
+  const todayUtc = Math.floor(shifted / DAY_MS) * DAY_MS - IRAN_UTC_OFFSET_MS;
+  const tomorrowUtc = todayUtc + DAY_MS;
 
-  const tomorrow = new Date(today);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-
-  return { today, tomorrow, now: iranTime };
+  return {
+    today: new Date(todayUtc),
+    tomorrow: new Date(tomorrowUtc),
+    now,
+  };
 }
 
 // ── M6 FIX: Code generation with $transaction for race-condition safety ──

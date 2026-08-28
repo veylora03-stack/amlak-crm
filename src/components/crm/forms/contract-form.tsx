@@ -15,6 +15,7 @@ import { motion } from 'framer-motion';
 import { AnimatedInputWrapper } from '../animations-input';
 import { JalaliDatePicker } from '../jalali-date-picker';
 import type { Customer, CustomerRequirement, Property, User } from '@/types/crm-core';
+import { clientLog } from '@/lib/client-log';
 
 interface ContractFormProps {
   onClose: () => void;
@@ -100,7 +101,7 @@ export function ContractForm({ onClose, userId, editData, onSaved }: ContractFor
     try {
       const data = await handleApiResponse(await apiGet(`/api/customers?search=${tenantSearch}&pageSize=10`));
       setTenantResults((data.data || [] as Customer[]));
-    } catch (err) { console.error('Tenant search error:', err); }
+    } catch (err) { clientLog.error('Tenant search error:', err); }
   }, [tenantSearch]);
 
   useEffect(() => {
@@ -113,7 +114,7 @@ export function ContractForm({ onClose, userId, editData, onSaved }: ContractFor
     try {
       const data = await handleApiResponse(await apiGet(`/api/requirements?search=${requirementSearch}&pageSize=10`));
       setRequirementResults((data.data || [] as CustomerRequirement[]));
-    } catch (err) { console.error('Requirement search error:', err); }
+    } catch (err) { clientLog.error('Requirement search error:', err); }
   }, [requirementSearch]);
 
   useEffect(() => {

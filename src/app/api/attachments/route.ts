@@ -73,6 +73,46 @@ export async function GET(request: NextRequest) {
     if (contactLogId) where.contactLogId = contactLogId;
     if (contractId) where.contractId = contractId;
 
+    // ── FIX (IDOR): Scoped record ownership ──
+    // BUG-002: a CONSULTANT/VIEWER could previously request ANY customerId/propertyId
+    // and read that customer's attachments. Now the query is additionally restricted
+    // to records the user owns (mirrors the ownership scope used in customers GET):
+    //   - attachment.customer owned by the user (createdById OR divar/internal consultant)
+    //   - attachment.property consulted by the user
+    //   - attachment.contract consulted by the user OR whose landlord/tenant is owned
+    //   - attachment.contactLog created by the user OR on an owned customer
+    // ADMIN/MANAGER are not restricted.
+    if (authRole === 'CONSULTANT' || authRole === 'VIEWER') {
+      const ownedCustomer = {
+        OR: [
+          { createdById: authUserId },
+          { divarInfo: { consultantId: authUserId } },
+          { internalInfo: { consultantId: authUserId } },
+        ],
+      };
+      where.OR = [
+        { customer: ownedCustomer },
+        { property: { consultantId: authUserId } },
+        {
+          contract: {
+            OR: [
+              { consultantId: authUserId },
+              { landlord: { createdById: authUserId } },
+              { tenant: { createdById: authUserId } },
+            ],
+          },
+        },
+        {
+          contactLog: {
+            OR: [
+              { userId: authUserId },
+              { customer: { createdById: authUserId } },
+            ],
+          },
+        },
+      ];
+    }
+
     // Pagination
     const { page, pageSize, skip, take } = getPaginationParams(request);
     const orderBy = { createdAt: 'desc' as const };
@@ -118,9 +158,26 @@ export async function POST(request: NextRequest) {
       return errorResponse('حجم فایل نباید بیشتر از ۵ مگابایت باشد', 400);
     }
 
-    // Validate file type
+    // Validate file type — MIME whitelist AND extension consistency
     if (!ALLOWED_TYPES.includes(file.type)) {
       return errorResponse('فقط فایل‌های تصویر، PDF و Word مجاز هستند', 400);
+    }
+
+    // FIX (BUG-009): the MIME type is client-controlled, so a file named `x.html`
+    // uploaded with `type: image/jpeg` would previously pass. Reject any host whose
+    // extension does not match its declared MIME type.
+    const EXT_BY_MIME: Record<string, string[]> = {
+      'image/jpeg': ['.jpg', '.jpeg'],
+      'image/png': ['.png'],
+      'image/gif': ['.gif'],
+      'application/pdf': ['.pdf'],
+      'application/msword': ['.doc'],
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
+    };
+    const allowedExts = EXT_BY_MIME[file.type] || [];
+    const actualExt = path.extname(file.name).toLowerCase();
+    if (allowedExts.length === 0 || !allowedExts.includes(actualExt)) {
+      return errorResponse('فرمت فایل با نوع اعلام‌شده مطابقت ندارد', 400);
     }
 
     // Save file to filesystem instead of base64 in DB
@@ -133,6 +190,24 @@ export async function POST(request: NextRequest) {
       return errorResponse('نام فایل نامعتبر', 400);
     }
     const buffer = Buffer.from(await file.arrayBuffer());
+
+    // FIX (BUG-009): verify magic bytes so a renamed HTML/script (.jpg) polyglot is
+    // refused rather than served as an allowed type. Cheaping but effective start-of-file
+    // signature check for the whitelisted types.
+    const MAGIC: Array<{ mime: string; sig: (b: Buffer) => boolean }> = [
+      { mime: 'image/jpeg', sig: b => b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF },
+      { mime: 'image/png', sig: b => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4E && b[3] === 0x47 },
+      { mime: 'image/gif', sig: b => b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38 },
+      { mime: 'application/pdf', sig: b => b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46 },
+      // DOCX is a ZIP archive (PK..); DOC is an OLE compound file (D0 CF 11 E0)
+      { mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', sig: b => b[0] === 0x50 && b[1] === 0x4B && b[2] === 0x03 && b[3] === 0x04 },
+      { mime: 'application/msword', sig: b => b[0] === 0xD0 && b[1] === 0xCF && b[2] === 0x11 && b[3] === 0xE0 },
+    ];
+    const m = MAGIC.find(m => m.mime === file.type);
+    if (m && buffer.length >= 4 && !m.sig(buffer)) {
+      return errorResponse('محتوای فایل با نوع اعلام‌شده مطابقت ندارد', 400);
+    }
+
     fs.writeFileSync(absoluteFilePath, buffer);
 
     // Store relative URL in DB

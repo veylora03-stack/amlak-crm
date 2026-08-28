@@ -16,6 +16,14 @@ export default function RootLayout({
   return (
     <html lang="fa" dir="rtl" className="dark no-transition" suppressHydrationWarning>
       <head>
+        {/* ── FIX (BUG-014): load Vazirmatn so the inline font-family actually applies.
+            Falls back to system fonts if the CDN is unreachable (e.g. offline localhost). */}
+        <link rel="preconnect" href="https://cdn.jsdelivr.net" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css"
+          crossOrigin="anonymous"
+        />
         {/* Inline script to prevent flash of wrong theme on SSR */}
         <script
           dangerouslySetInnerHTML={{

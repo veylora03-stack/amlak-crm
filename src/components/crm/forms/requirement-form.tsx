@@ -17,6 +17,7 @@ import { motion } from 'framer-motion';
 import { AnimatedInputWrapper } from '../animations-input';
 import { JalaliDatePicker } from '../jalali-date-picker';
 import type { Customer, Region, User } from '@/types/crm-core';
+import { clientLog } from '@/lib/client-log';
 
 interface RequirementFormProps {
   onClose: () => void;
@@ -132,7 +133,7 @@ export function RequirementForm({ onClose, userId, editData, onSaved }: Requirem
     try {
       const data = await handleApiResponse(await apiGet(`/api/customers?search=${customerSearch}&pageSize=10`));
       setCustomerResults((data.data || [] as Customer[]));
-    } catch (err) { console.error('Customer search error:', err); }
+    } catch (err) { clientLog.error('Customer search error:', err); }
   }, [customerSearch]);
 
   useEffect(() => {

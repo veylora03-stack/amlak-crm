@@ -3,6 +3,7 @@
 import React, { Component, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { clientLog } from '@/lib/client-log';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -27,7 +28,7 @@ export class CRMErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundar
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     // Log error for debugging
-    console.error(`[CRM Error Boundary${this.props.module ? ` - ${this.props.module}` : ''}]`, error, errorInfo);
+    clientLog.error(`[CRM Error Boundary${this.props.module ? ` - ${this.props.module}` : ''}]`, error, errorInfo);
     // Also send error to server for debugging
     try {
       fetch('/api/audit-logs', {

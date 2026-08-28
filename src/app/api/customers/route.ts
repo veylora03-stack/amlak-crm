@@ -34,65 +34,88 @@ const log = createLogger('Customers');
 
 export async function GET(request: NextRequest) {
   try {
-    // ── FIX 10: Consultant/Viewer scope — only see own customers ──
-    const roleScope = (role === 'CONSULTANT' || role === 'VIEWER') ? { OR: [{createdById: userId}, {divarInfo: {consultantId: userId}}, {internalInfo: {consultantId: userId}}] } : null;
+    // ── FIX 1: Auth + permission check ──
+    const authResult = await requirePermission(request, 'CUSTOMER_READ');
+    if (authResult instanceof NextResponse) return authResult;
+    const { userId, role } = authResult;
 
-    // ── FIX 8: Source filter (one-to-one relation) ──
-    const source = params.get('source');
-    if (source) {
-        // Both search AND source present: combine with AND
-        // Remove the top-level source since we're rebuilding the filter
-        delete where.source;
-        if (roleScope) {
-          where.AND = [roleScope, searchConditions, { source: { source } }];
-        } else {
-          where.AND = [searchConditions, { source: { source } }];
-        }
-      } else {
-        // Only search: use OR directly
-        if (roleScope) {
-          where.AND = [roleScope, searchConditions];
-        } else {
-          where.OR = searchConditions.OR;
-        }
-      }
-    } else if (roleScope) {
-      Object.assign(where, roleScope);
+    const params = getSearchParams(request);
+    const { page, pageSize, skip, take } = getPaginationParams(request);
+    const isDeleted = getBooleanFilter(params, 'isDeleted');
+
+    // ── Soft-delete filter: hide soft-deleted customers by default ──
+    const where: Record<string, unknown> = {};
+    where.deletedAt = isDeleted === true ? { not: null } : null;
+
+    // ── AND groups (roleScope / search / relation filters) ──
+    const and: Record<string, unknown>[] = [];
+
+    // ── FIX 10: Consultant/Viewer scope — only see own customers ──
+    if (role === 'CONSULTANT' || role === 'VIEWER') {
+      and.push({
+        OR: [
+          { createdById: userId },
+          { divarInfo: { consultantId: userId } },
+          { internalInfo: { consultantId: userId } },
+        ],
+      });
     }
 
-    // Region filter
+    // ── Search: name / code / phone (via phoneHash) ──
+    const search = params.get('search');
+    if (search) {
+      const searchOr: Record<string, unknown>[] = [
+        { fullName: { contains: search } },
+        { firstName: { contains: search } },
+        { lastName: { contains: search } },
+        { code: { contains: search } },
+      ];
+      // Phone search uses the hashed, normalized number (phonePrimary is encrypted at rest)
+      const digits = search.replace(/\D/g, '');
+      if (digits.length >= 4) {
+        searchOr.push({ phoneHash: hashField(digits) });
+      }
+      and.push({ OR: searchOr });
+    }
+
+    // ── Source filter (one-to-one relation) ──
+    const source = params.get('source');
+    if (source) {
+      and.push({ source: { source } });
+    }
+
+    // ── Region filter ──
     const regionId = params.get('regionId');
     if (regionId) {
       where.regionId = regionId;
     }
 
-    // Role filter
+    // ── Role filter ──
     const roleFilter = params.get('role');
     if (roleFilter) {
       where.roles = { some: { role: roleFilter } };
     }
 
-    // Tag filter
+    // ── Tag filter ──
     const tag = params.get('tag');
     if (tag) {
       where.tags = { some: { tag } };
     }
 
-    // Importance filter
+    // ── Importance filter ──
     const importance = params.get('importance');
     if (importance) {
       const val = safeParseInt(importance);
       if (val !== undefined) where.importance = val;
     }
 
-    // Cooperation status filter
+    // ── Cooperation status filter ──
     const cooperationStatus = params.get('cooperationStatus');
     if (cooperationStatus) {
       where.cooperationStatus = cooperationStatus;
     }
 
-    // Follow-up filter (customers needing follow-up today/overdue)
-    // ── M4 FIX: Use Iran timezone for date boundary checks ──
+    // ── Follow-up filter (customers needing follow-up today/overdue) ──
     const followUpFilter = params.get('followUp');
     if (followUpFilter === 'today') {
       const { today, tomorrow } = getIranToday();
@@ -102,10 +125,17 @@ export async function GET(request: NextRequest) {
       where.nextFollowUpDate = { lt: today };
     }
 
-    // ── FIX 4: divarUncontacted boolean filter ──
+    // ── Divar-uncontacted boolean filter ──
     const divarUncontacted = getBooleanFilter(params, 'divarUncontacted');
     if (divarUncontacted === true) {
       where.divarInfo = { contacted: false };
+    }
+
+    // ── Merge AND groups into the where clause ──
+    if (and.length === 1) {
+      Object.assign(where, and[0]);
+    } else if (and.length > 1) {
+      where.AND = and;
     }
 
     const [customers, total] = await Promise.all([

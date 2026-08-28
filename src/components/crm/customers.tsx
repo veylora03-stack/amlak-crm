@@ -20,6 +20,7 @@ import { CustomerProfile } from './customer-profile';
 import { formatPhone, formatDate, CUSTOMER_SOURCE_MAP, CUSTOMER_ROLE_MAP, getImportanceLabel, toPersianDigits, getImportanceColor, canCreate, canDelete, canExport, isViewerOnly } from '@/lib/utils-crm';
 import { Search, Filter, ChevronLeft, ChevronRight, Users, Printer, Download, LayoutGrid, List, UserPlus, FileText } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { clientLog } from '@/lib/client-log';
 
 interface CustomersProps {
   defaultSource?: string;
@@ -168,7 +169,7 @@ export function Customers({ defaultSource }: CustomersProps) {
       setCustomers(customerList);
       setTotal(typeof data?.total === 'number' ? data.total : customerList.length);
     } catch (err: any) {
-      console.error('[Customers] fetch error:', err?.message || err);
+      clientLog.error('[Customers] fetch error:', err?.message || err);
       crmToast.error(crmMessages.fetchFailed);
     } finally { setLoading(false); }
   }, [page, pageSize, search, searchBy, sourceTab, filterRegion, advFilters, sortBy, sortOrder]);

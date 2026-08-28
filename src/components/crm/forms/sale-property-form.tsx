@@ -15,6 +15,7 @@ import { Loader2, Search, AlertCircle, Check, ChevronRight, ChevronLeft } from '
 import { motion } from 'framer-motion';
 import { AnimatedInputWrapper } from '../animations-input';
 import type { Customer, Neighborhood, Region, User } from '@/types/crm-core';
+import { clientLog } from '@/lib/client-log';
 
 interface SalePropertyFormProps {
   onClose: () => void;
@@ -153,7 +154,7 @@ export function SalePropertyForm({ onClose, userId, editData, onSaved }: SalePro
     try {
       const data = await handleApiResponse(await apiGet(`/api/customers?search=${landlordSearch}&pageSize=10`));
       setLandlordResults((data.data || [] as Customer[]));
-    } catch (err) { console.error('Landlord search error:', err); }
+    } catch (err) { clientLog.error('Landlord search error:', err); }
   }, [landlordSearch]);
 
   useEffect(() => {

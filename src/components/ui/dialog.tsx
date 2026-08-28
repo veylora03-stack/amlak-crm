@@ -49,6 +49,29 @@ function DialogClose({
   return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
 }
 
+// ── FIX (P3): `aria-describedby` / DialogDescription a11y warning ──
+// Radix warns in dev when DialogContent has no description (and, for AlertDialog,
+// no aria-describedby). Rather than force every caller to add one (many dialogs
+// legitimately have only a title), detect whether the caller supplied a
+// DialogDescription and, if not, render a visually-hidden fallback. This keeps
+// the dialog accessible to screen readers and silences the warning without ever
+// duplicating a real description.
+function hasDialogDescription(children: React.ReactNode): boolean {
+  let found = false;
+  React.Children.forEach(children, (child) => {
+    if (found || !React.isValidElement(child)) return;
+    if (child.type === DialogDescription) {
+      found = true;
+      return;
+    }
+    const grandChildren = (child.props as { children?: React.ReactNode }).children;
+    if (grandChildren) {
+      if (hasDialogDescription(grandChildren)) found = true;
+    }
+  });
+  return found;
+}
+
 function DialogOverlay({
   className,
   ...props
@@ -114,6 +137,14 @@ function DialogContent({
         {...props}
       >
         {children}
+        {/* FIX (P3): if the caller didn't provide a description, supply a
+            visually-hidden one so Radix doesn't warn and screen readers get
+            a stable, non-empty accessible name. */}
+        {!hasDialogDescription(children) && (
+          <DialogPrimitive.Description className="sr-only">
+            پنجره
+          </DialogPrimitive.Description>
+        )}
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"

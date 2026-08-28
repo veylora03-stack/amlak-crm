@@ -47,6 +47,7 @@ import {
   ArrowUpDown, CircleAlert, UserCog, ListTodo, Contact2,
   Shapes, EllipsisVertical,
 } from 'lucide-react';
+import { clientLog } from '@/lib/client-log';
 
 /* ── Chart colors ── */
 const CHART_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#f97316', '#6366f1', '#14b8a6'];
@@ -344,7 +345,7 @@ export function Dashboard() {
       setStats((data.stats || null) as DashboardStats | null);
       setLists((data.lists || null) as DashboardLists | null);
     } catch (e) {
-      console.error(e);
+      clientLog.error(e);
       crmToast.error(crmMessages.fetchFailed);
     } finally {
       setLoading(false);

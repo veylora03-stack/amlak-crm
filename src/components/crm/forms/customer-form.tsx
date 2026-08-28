@@ -17,6 +17,7 @@ import { motion } from 'framer-motion';
 import { AnimatedInputWrapper } from '../animations-input';
 import { JalaliDatePicker } from '../jalali-date-picker';
 import type { Region } from '@/types/crm-core';
+import { clientLog } from '@/lib/client-log';
 
 interface CustomerFormProps {
   onClose: () => void;
@@ -106,7 +107,7 @@ export function CustomerForm({ onClose, userId, editData, defaultSource }: Custo
       if (existing.length > 0 && (!editData || existing[0].id !== editData.id)) {
         setPhoneWarning(existing[0]);
       } else { setPhoneWarning(null); }
-    } catch (err) { console.error('Phone duplicate check error:', err); }
+    } catch (err) { clientLog.error('Phone duplicate check error:', err); }
   }, [editData]);
 
   useEffect(() => {
