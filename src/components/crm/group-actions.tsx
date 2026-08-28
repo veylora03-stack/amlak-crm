@@ -16,6 +16,7 @@ import { useCRMStore } from '@/lib/store';
 import { RENTAL_STATUS_MAP, SALE_STATUS_MAP, REQUIREMENT_STATUS_MAP, CONTRACT_STATUS_MAP, toPersianDigits, formatMoneyShort } from '@/lib/utils-crm';
 import { JalaliDatePicker } from './jalali-date-picker';
 import type { User } from '@/types/crm-core';
+import { clientLog } from '@/lib/client-log';
 
 interface GroupActionsProps {
   selectedItems: string[];
@@ -297,7 +298,7 @@ export function GroupActions({ selectedItems, moduleType, onActionComplete, disa
       setFollowupDate('');
       onActionComplete?.();
     } catch (err: any) {
-      console.error('[GroupActions] Followup error:', err?.message || err);
+      clientLog.error('[GroupActions] Followup error:', err?.message || err);
       crmToast.error(err?.message || 'خطا در پیگیری');
     } finally { setLoading(false); }
   };

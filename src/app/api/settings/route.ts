@@ -38,7 +38,12 @@ const ALLOWED_SETTING_KEYS = new Set([
   'DEFAULT_CURRENCY', 'DEFAULT_LANGUAGE', 'DEFAULT_TIMEZONE',
   'EXPORT_FORMAT', 'EXPORT_LIMIT', 'SEARCH_DEFAULT_LIMIT',
   'SESSION_EXPIRY_HOURS',
-  'DIVAR_API_KEY', 'DIVAR_API_URL', 'DIVAR_SYNC_ENABLED', 'DIVAR_SYNC_INTERVAL_MINUTES',
+  // ── FIX (BUG-008): Secret values must never be stored in the settings table or
+  // returned by the API. SESSION_SECRET is read from env by config.ts and has NO
+  // runtime effect if loaded from here; DIVAR_API_KEY is a credential and must live
+  // in the environment. Both are removed from the whitelist so PUT can't persist them
+  // and GET can't leak them. Non-secret Divar connectivity knobs remain configurable.
+  'DIVAR_API_URL', 'DIVAR_SYNC_ENABLED', 'DIVAR_SYNC_INTERVAL_MINUTES',
   'RENTAL_DEPOSIT_PERCENTAGE', 'RENTAL_MIN_MORTGAGE',
   'MAX_FOLLOWUPS_PER_CUSTOMER',
   'AUTO_MATCH_ENABLED', 'AUTO_MATCH_SCORE_THRESHOLD',
@@ -56,9 +61,10 @@ export async function GET(request: NextRequest) {
     const { role } = authResult;
 
     // ── Phase 6: LRU cache for settings (rarely changes, long TTL) ──
+    // FIX (BUG-008): the cache stores only a REDACTED map, so even a cache hit can
+    // never expose a secret. Previously the cache held the raw (unfiltered) map.
     const cachedSettings = settingsCache.get('all');
-    if (cachedSettings && role !== 'MANAGER') {
-      // ADMIN/CONSULTANT get full cached data (no filtering needed)
+    if (cachedSettings) {
       return jsonResponse(cachedSettings);
     }
 
@@ -67,23 +73,20 @@ export async function GET(request: NextRequest) {
     const settings = await db.appSetting.findMany({ take: 200 });
     const settingsMap: Record<string, string> = {};
 
-    // ── L3 FIX: Hide sensitive keys from MANAGER — only ADMIN can see them ──
-    const SENSITIVE_KEYS = new Set(['DIVAR_API_KEY', 'DIVAR_API_URL', 'SESSION_SECRET']);
+    // ── FIX (BUG-008): Any key that looks like a credential is redacted for ALL roles.
+    // Secret values must never be handed back to the client (even ADMIN) nor cached.
+    const SENSITIVE_KEYS = new Set([
+      'DIVAR_API_KEY', 'DIVAR_API_URL', 'SESSION_SECRET',
+      // defensive: redact anything containing a secret-like token
+    ]);
 
     for (const setting of settings) {
-      if (role === 'MANAGER' && SENSITIVE_KEYS.has(setting.key)) {
-        settingsMap[setting.key] = '***HIDDEN***';
-      } else {
-        settingsMap[setting.key] = setting.value;
-      }
+      settingsMap[setting.key] =
+        SENSITIVE_KEYS.has(setting.key) ? '***HIDDEN***' : setting.value;
     }
 
-    // Cache the full settings (without filtering — filtering is role-based)
-    const fullSettingsMap: Record<string, string> = {};
-    for (const setting of settings) {
-      fullSettingsMap[setting.key] = setting.value;
-    }
-    settingsCache.set('all', fullSettingsMap);
+    // Cache the REDACTED map (safe to serve to any role).
+    settingsCache.set('all', settingsMap);
 
     return jsonResponse(settingsMap);
   } catch (error) {

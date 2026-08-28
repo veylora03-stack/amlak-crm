@@ -6,13 +6,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import * as ExcelJS from 'exceljs';
 import { toJalaali } from 'jalaali-js';
 import { createLogger } from '@/lib/logger';
+import { MAX_EXPORT_ROWS as MAX_EXPORT_ROWS_CONFIG } from '@/lib/config';
 const log = createLogger('Excel');
 
 // ── L2 FIX: Maximum rows for Excel export — prevents OOM on large datasets ──
 // C17 FIX: Reduced from 10000 to 5000 — each row with nested includes can be ~5KB in memory,
 // so 10K rows × 5KB = 50MB+ just for data, plus ExcelJS workbook structure.
-// 5000 rows is a safer limit that still covers normal use cases.
-const MAX_EXPORT_ROWS = 5000;
+// FIX (BUG-010): use the single MAX_EXPORT_ROWS from config.ts so the export cap can
+// never drift from the documented limit (was 5000 locally vs 10000 in config).
+const MAX_EXPORT_ROWS = MAX_EXPORT_ROWS_CONFIG;
 
 import {
   PROPERTY_TYPE_MAP,

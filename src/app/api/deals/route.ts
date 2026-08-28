@@ -17,6 +17,7 @@ import {
   validateEnum,
   validateStringLength,
   validateRange,
+  validateActiveFK,
   safeParseInt,
 } from '@/lib/api-helpers';
 import { NextRequest, NextResponse } from 'next/server';
@@ -145,6 +146,57 @@ export async function POST(request: NextRequest) {
     const rangeErr = validateRange('احتمال', body.probability, 0, 100);
     if (rangeErr) return rangeErr;
 
+    // ── FIX (BUG-004): money value must be a non-negative safe integer ──
+    // BigInt(body.value) throws on NaN, decimals, booleans, etc., which surfaced as
+    // an opaque 500. Coerce/validate to a clean integer, or reject with 400.
+    let dealValue = BigInt(0);
+    if (body.value !== undefined && body.value !== null) {
+      const raw = typeof body.value === 'number'
+        ? String(body.value)
+        : String(body.value);
+      if (raw.trim() !== '' && !/^-?\d+$/.test(raw.trim())) {
+        return errorResponse('مبلغ معامله باید یک عدد صحیح باشد', 400);
+      }
+      const n = parseInt(raw.trim(), 10);
+      if (!Number.isSafeInteger(n) || n < 0) {
+        return errorResponse('مبلغ معامله نامعتبر است', 400);
+      }
+      dealValue = BigInt(n);
+    }
+
+    // ── FIX (BUG-004): FK existence validation — invalid IDs should return a clean
+    // 4xx, not a Prisma FK error (500). Mirrors the property create validation.
+    const fkErrors = await Promise.all([
+      body.leadId ? validateActiveFK(db.lead, body.leadId, 'سرنخ') : Promise.resolve(null),
+      body.customerId ? validateActiveFK(db.customer, body.customerId, 'مشتری') : Promise.resolve(null),
+      body.propertyId ? validateActiveFK(db.property, body.propertyId, 'ملک') : Promise.resolve(null),
+      body.assignedUserId ? validateActiveFK(db.user, body.assignedUserId, 'کاربر') : Promise.resolve(null),
+    ]);
+    const fkError = fkErrors.find(e => e !== null);
+    if (fkError) return fkError;
+
+    // ── FIX (BUG-005): prevent duplicate active deals for the same property+customer ──
+    // REJECTED if an open (non-terminal) deal already exists for the same pair.
+    if (body.propertyId && body.customerId) {
+      const existingOpenDeal = await db.deal.findFirst({
+        where: {
+          propertyId: body.propertyId,
+          customerId: body.customerId,
+          stage: { notIn: ['WON', 'LOST'] },
+          deletedAt: null,
+        },
+        select: { id: true, code: true },
+      });
+      if (existingOpenDeal) {
+        return jsonResponse({
+          warning: true,
+          message: ERRORS.DEAL_ALREADY_EXISTS,
+          existingDealId: existingOpenDeal.id,
+          existingDealCode: existingOpenDeal.code,
+        }, 409);
+      }
+    }
+
     // Create with auto-generated code D-XXXXX
     const deal = await createWithCode('D-', 'deal', async (code) => {
       return await db.$transaction(async (tx) => {
@@ -153,7 +205,7 @@ export async function POST(request: NextRequest) {
             code,
             title: body.title,
             stage: body.stage || 'QUALIFICATION',
-            value: body.value ? BigInt(body.value) : BigInt(0),
+            value: dealValue,
             probability: body.probability || 0,
             leadId: body.leadId || null,
             customerId: body.customerId || null,

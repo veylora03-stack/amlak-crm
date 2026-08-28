@@ -24,6 +24,7 @@ import { formatMoneyShort, formatDate, formatRemainingTime, getRemainingDays, RE
 import { Plus, Search, Filter, ClipboardList, ChevronLeft, ChevronRight, AlertTriangle, Printer, Download, Pencil, Trash2, LayoutGrid, List, Receipt } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { clientLog } from '@/lib/client-log';
 
 export function Requirements() {
   const [requirements, setRequirements] = useState<CustomerRequirement[]>([]);
@@ -255,7 +256,7 @@ export function Requirements() {
       const data = await handleApiResponse(await apiGet(`/api/requirements?${params.toString()}`));
       setRequirements((data.data || [] as CustomerRequirement[]));
       setTotal((data.total || 0 as number));
-    } catch(e) { console.error(e); crmToast.error(crmMessages.fetchFailed); } finally { setLoading(false); }
+    } catch(e) { clientLog.error(e); crmToast.error(crmMessages.fetchFailed); } finally { setLoading(false); }
   }, [page, pageSize, search, filters, sortBy, sortOrder]);
 
   useEffect(() => { fetchData(); }, [fetchData]);

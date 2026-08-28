@@ -41,6 +41,7 @@ import {
   toPersianDigits, formatDate, formatMoneyShort, formatPhone, getImportanceLabel,
   getUrgencyLabel, canExport, getUrgencyBadge, getMatchBadge
 } from '@/lib/utils-crm';
+import { clientLog } from '@/lib/client-log';
 
 /* ═══════════════════════════════════════════════════════════════
    ثابت‌ها و تنظیمات
@@ -382,7 +383,7 @@ export function Reports() {
         setTotal(result.total || (result.data || result.items || []).length);
       }
     } catch (e) {
-      console.error(e);
+      clientLog.error(e);
       crmToast.error(crmMessages.fetchFailed);
     } finally {
       setLoading(false);

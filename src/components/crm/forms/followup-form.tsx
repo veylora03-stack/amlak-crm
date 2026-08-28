@@ -16,6 +16,7 @@ import { motion } from 'framer-motion';
 import { AnimatedInputWrapper } from '../animations-input';
 import { JalaliDatePicker } from '../jalali-date-picker';
 import type { Customer, RentalContract } from '@/types/crm-core';
+import { clientLog } from '@/lib/client-log';
 
 interface FollowupFormProps {
   onClose: () => void;
@@ -94,7 +95,7 @@ export function FollowupForm({ onClose, userId, customerId, contractId, property
     try {
       const data = await handleApiResponse(await apiGet(`/api/customers?search=${customerSearch}&pageSize=10`));
       setCustomerResults((data.data || [] as Customer[]));
-    } catch (err) { console.error('Customer search error:', err); }
+    } catch (err) { clientLog.error('Customer search error:', err); }
   }, [customerSearch]);
 
   const searchContract = useCallback(async () => {
@@ -102,7 +103,7 @@ export function FollowupForm({ onClose, userId, customerId, contractId, property
     try {
       const data = await handleApiResponse(await apiGet(`/api/contracts?search=${contractSearch}&pageSize=10`));
       setContractResults((data.data || [] as RentalContract[]));
-    } catch(e) { console.error(e); }
+    } catch(e) { clientLog.error(e); }
   }, [contractSearch]);
 
   useEffect(() => {

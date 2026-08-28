@@ -8,6 +8,7 @@ import {
   serializeBigInt,
   JsonParseError,
   parseRequestBody,
+  generateNextCode,
 } from '@/lib/api-helpers';
 import { NextRequest, NextResponse } from 'next/server';
 import { createLogger } from '@/lib/logger';
@@ -44,30 +45,39 @@ export async function POST(
       return errorResponse(ERRORS.LEAD_ALREADY_CONVERTED, 400);
     }
 
+    // FIX (BUG-006): decrypt phone, detect duplicates, and generate the customer
+    // code BEFORE opening the write transaction (generateNextCode runs its own
+    // transaction; nesting transactions would deadlock the serialized SQLite writer).
+    const { decryptField } = await import('@/lib/encryption');
+    const rawPhone = decryptField(existing.phonePrimary);
+    const rawPhoneSecondary = existing.phoneSecondary ? decryptField(existing.phoneSecondary) : null;
+    const normalizedPhone = rawPhone.replace(/\D/g, '');
+    const phoneHash = normalizedPhone ? hashField(normalizedPhone) : null;
+
+    // ── FIX (BUG-006): duplicate-phone guard — converting a lead whose phone already
+    // belongs to a customer would silently create a second customer. Reject instead.
+    if (phoneHash) {
+      const dupCustomer = await db.customer.findFirst({
+        where: { phoneHash, deletedAt: null },
+        select: { id: true, code: true, fullName: true },
+      });
+      if (dupCustomer) {
+        return jsonResponse({
+          warning: true,
+          message: ERRORS.LEAD_DUPLICATE_PHONE,
+          existingCustomerId: dupCustomer.id,
+          existingCustomerCode: dupCustomer.code,
+          existingCustomerName: dupCustomer.fullName,
+        }, 409);
+      }
+    }
+
+    // ── FIX (BUG-006): aggregate MAX(code) instead of transferring every code row to
+    // JS over the Prisma bridge (O(n) per conversion).
+    const customerCode = await generateNextCode('C-', 'customer');
+
     // Inside transaction: create Customer from Lead data, update Lead
     const result = await db.$transaction(async (tx) => {
-      // Decrypt phone for customer creation (re-encrypt for customer)
-      const { decryptField } = await import('@/lib/encryption');
-      const rawPhone = decryptField(existing.phonePrimary);
-      const rawPhoneSecondary = existing.phoneSecondary ? decryptField(existing.phoneSecondary) : null;
-
-      // Generate next customer code
-      const allCodes = await tx.customer.findMany({
-        where: { code: { startsWith: 'C-' } },
-        select: { code: true },
-      });
-      let maxNum = 0;
-      for (const row of allCodes) {
-        const numStr = row.code.replace('C-', '');
-        const num = parseInt(numStr, 10);
-        if (num > maxNum) maxNum = num;
-      }
-      const customerCode = `C-${String(maxNum + 1).padStart(5, '0')}`;
-
-      // C6 FIX: Generate phoneHash for duplicate detection on converted customer
-      const normalizedPhone = rawPhone.replace(/\D/g, '');
-      const phoneHash = normalizedPhone ? hashField(normalizedPhone) : null;
-
       // Create customer from lead data
       const customer = await tx.customer.create({
         data: {

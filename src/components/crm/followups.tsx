@@ -19,6 +19,7 @@ import { Plus, Check, Loader2, Clock, AlertCircle, Phone, Printer, Download, Pen
 import { useIsMobile } from '@/hooks/use-mobile';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import type { FollowUp } from '@/types/crm-core';
+import { clientLog } from '@/lib/client-log';
 
 export function Followups() {
   const [followups, setFollowups] = useState<FollowUp[]>([]);
@@ -48,7 +49,7 @@ export function Followups() {
       const data = await handleApiResponse(await apiGet(`/api/followups?${params.toString()}`));
       setFollowups((data.data || [] as FollowUp[]));
       setTotal((data.total || 0 as number));
-    } catch(e) { console.error(e); crmToast.error(crmMessages.fetchFailed); } finally { setLoading(false); }
+    } catch(e) { clientLog.error(e); crmToast.error(crmMessages.fetchFailed); } finally { setLoading(false); }
   }, [tab, page, pageSize, search]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
@@ -58,7 +59,7 @@ export function Followups() {
       await handleApiResponse(await apiPut(`/api/followups/${id}`, { completed: true, completedAt: new Date().toISOString(), userId: currentUser?.id }));
       crmToast.success(crmMessages.followUpDone);
       fetchData();
-    } catch(e) { console.error(e); crmToast.error(crmMessages.serverError); }
+    } catch(e) { clientLog.error(e); crmToast.error(crmMessages.serverError); }
   };
 
   // ─── Print Followups ───

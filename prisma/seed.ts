@@ -4,6 +4,18 @@ import { hash } from 'bcryptjs';
 const prisma = new PrismaClient();
 
 async function main() {
+  // FIX (BUG-003): This seed only exists for local DEVELOPMENT with a deterministic
+  // admin (`admin@crm.ir` / `admin123`). Never run it against production — it would
+  // create accounts with publicly-known passwords. Use scripts/bootstrap-admin.mjs
+  // (env-driven, strong password, mustChangePassword=true) for real deployments.
+  if (process.env.NODE_ENV === 'production') {
+    console.error(
+      '❌ [seed] Refusing to seed with hardcoded dev credentials in production. ' +
+      'Use "INITIAL_ADMIN_EMAIL=… INITIAL_ADMIN_PASSWORD=… node scripts/bootstrap-admin.mjs" instead.'
+    );
+    process.exit(1);
+  }
+
   // Clean existing data
   await prisma.notification.deleteMany();
   await prisma.auditLog.deleteMany();

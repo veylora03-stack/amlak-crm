@@ -11,6 +11,7 @@ import { useCRMStore } from '@/lib/store';
 import { canExport, isViewerOnly } from '@/lib/utils-crm';
 import { Download, Home, Building2, Users, Smartphone, UserCheck, ClipboardList, FileText, CalendarClock, Phone, BarChart3, Zap } from 'lucide-react';
 import { JalaliDatePicker } from './jalali-date-picker';
+import { clientLog } from '@/lib/client-log';
 
 const EXPORT_TYPES = [
   { id: 'rental-properties', label: 'املاک اجاره', icon: Home, module: 'properties', listingType: 'rental' },
@@ -106,7 +107,7 @@ export function ExportsModule() {
         crmToast.error(crmMessages.exportFailed);
       }
     } catch (err) {
-      console.error('Export download error:', err);
+      clientLog.error('Export download error:', err);
       crmToast.error(crmMessages.serverError);
     }
   };

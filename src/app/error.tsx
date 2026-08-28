@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { clientLog } from '@/lib/client-log';
 
 /**
  * App Router error.tsx — catches errors thrown in Server Components
@@ -21,7 +22,7 @@ export default function Error({
 }) {
   useEffect(() => {
     // Log error to server-side audit endpoint
-    console.error('[App Error Boundary]', error);
+    clientLog.error('[App Error Boundary]', error);
     try {
       fetch('/api/audit-logs', {
         method: 'POST',

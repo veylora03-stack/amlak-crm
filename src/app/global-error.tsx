@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { clientLog } from '@/lib/client-log';
 
 /**
  * global-error.tsx — catches errors in the ROOT layout.
@@ -19,7 +20,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error('[Global Error Boundary]', error);
+    clientLog.error('[Global Error Boundary]', error);
   }, [error]);
 
   return (

@@ -124,6 +124,58 @@ function getServerOrigin(request: NextRequest): string {
   return `${protocol}://${host}`;
 }
 
+// ── Client IP extraction for rate limiting ──
+// The raw `x-forwarded-for`/`x-real-ip` headers are client-controllable, so trusting
+// them blindly lets an attacker rotate a fake IP to bypass the brute-force limit.
+// We harden this by:
+//   1. Rejecting any value that is not a plausible IP literal (blocks header
+//      injection / garbage that would previously be used as an arbitrary key).
+//   2. When deployed behind a trusted reverse proxy (Caddy), the proxy overwrites
+//      x-forwarded-for with the real client, so we take the leftmost valid entry
+//      (the true origin). Set TRUSTED_PROXY=1 in that case.
+//   3. Falling back to a stable per-deployment salt when no valid IP is present, so
+//      misconfigured clients still share a consistent bucket instead of each spoofed
+//      value creating an unlimited set of fresh keys.
+const TRUSTED_PROXY = process.env.TRUSTED_PROXY === '1';
+const RATE_LIMIT_SALT = process.env.RATE_LIMIT_SALT || process.env.SESSION_SECRET || 'crm';
+
+function isValidIpLiteral(value: string): boolean {
+  // IPv4 or IPv6 literal (basic validation — rejects non-IP garbage that would
+  // otherwise be usable as an arbitrary rate-limit key).
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(value)) {
+    return value.split('.').every(o => Number(o) >= 0 && Number(o) <= 255);
+  }
+  // Compiled IPv6 (with optional brackets / port strip not needed here)
+  const v6 = value.replace(/^\[|\]$/g, '');
+  return /^[0-9a-fA-F:]{2,}$/.test(v6) && v6.includes(':');
+}
+
+function getClientIp(request: NextRequest): string {
+  const xff = request.headers.get('x-forwarded-for');
+  const xRealIp = request.headers.get('x-real-ip');
+
+  if (TRUSTED_PROXY && xff) {
+    // Behind a trusted proxy: leftmost entry is the real client.
+    const parts = xff.split(',').map(s => s.trim()).filter(s => isValidIpLiteral(s));
+    if (parts.length > 0) return parts[0];
+  }
+
+  // Not behind a trusted proxy: only accept a real-IP literal; otherwise fall back
+  // to a stable salted bucket so spoofing can't create unlimited fresh keys.
+  if (xRealIp && isValidIpLiteral(xRealIp.trim())) return xRealIp.trim();
+  if (xff) {
+    const parts = xff.split(',').map(s => s.trim()).filter(s => isValidIpLiteral(s));
+    if (parts.length > 0) return parts[parts.length - 1];
+  }
+
+  // Deterministic fallback — stable within a deployment, resets on restart.
+  // Use a hash so the raw secret is not used as a key directly.
+  let h = 0;
+  const s = RATE_LIMIT_SALT;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return `unknown-${(h >>> 0).toString(36)}`;
+}
+
 function isOriginAllowed(request: NextRequest): boolean {
   const serverOrigin = getServerOrigin(request);
   const origin = request.headers.get('origin');
@@ -172,6 +224,25 @@ function generateNonce(): string {
   return Array.from(array).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+// ── FIX (BUG-013): frame-ancestors / clickjacking policy ──
+// `frame-ancestors 'none'` + X-Frame-Options: DENY blocked iframe embedding,
+// which broke the live preview and any SSO/portal that embeds the CRM.
+// Production stays locked (same-origin only) by default; dev/preview must be
+// embeddable. Override with CSP_FRAME_ANCESTORS (space-separated origins).
+function getFrameAncestors(): string {
+  const overrides = (process.env.CSP_FRAME_ANCESTORS || '').trim();
+  if (overrides) return overrides;
+  return process.env.NODE_ENV === 'production' ? "'self'" : '*';
+}
+
+function getXFrameOptions(): string {
+  const overrides = (process.env.CSP_FRAME_ANCESTORS || '').trim();
+  // If a cross-origin allowlist is configured, X-Frame-Options can't express it
+  // (only DENY/SAMEORIGIN), so rely on CSP frame-ancestors alone.
+  if (overrides) return '';
+  return process.env.NODE_ENV === 'production' ? 'SAMEORIGIN' : '';
+}
+
 function getCSPPolicy(nonce?: string): string {
   const isProduction = process.env.NODE_ENV === 'production';
   
@@ -185,7 +256,7 @@ function getCSPPolicy(nonce?: string): string {
       "img-src 'self' data: blob:",
       "font-src 'self' data:",
       "connect-src 'self'",
-      "frame-ancestors 'none'",
+      `frame-ancestors ${getFrameAncestors()}`,
       "base-uri 'self'",
       "form-action 'self'",
     ].join('; ');
@@ -199,7 +270,7 @@ function getCSPPolicy(nonce?: string): string {
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
     "connect-src 'self' ws: wss:",  // Allow WebSocket for HMR
-    "frame-ancestors 'none'",
+    `frame-ancestors ${getFrameAncestors()}`,
     "base-uri 'self'",
     "form-action 'self'",
   ].join('; ');
@@ -269,9 +340,21 @@ export async function proxy(request: NextRequest) {
     return response;
   }
 
-  // Allow non-API routes (pages, static assets)
+  // Uploaded files are served through the `/uploads/:path*` rewrite (next.config.ts)
+  // which lands on the `/api/uploads/:path*` handler. Without the `/uploads/` entry
+  // in the matcher below, those requests were NEVER authenticated (the matcher only
+  // matched `/api/*`), so anyone could download contract/ID attachments by guessing
+  // the stored filename. Treat `/uploads/*` like an API route so the auth/CSRF/rate
+  // limits below apply before the file is streamed.
+  const isUploadPath = pathname.startsWith('/uploads/');
+
+  // Allow non-API routes (pages, static assets) to pass through UNLESS they are
+  // uploaded files, which must be authenticated.
   if (!pathname.startsWith('/api/')) {
-    return NextResponse.next();
+    if (!isUploadPath) {
+      return NextResponse.next();
+    }
+    // fall through — /uploads/* is authenticated like /api/*
   }
 
   // ── Rate Limiting ──
@@ -279,7 +362,7 @@ export async function proxy(request: NextRequest) {
   // This prevents flaky test failures from rapid login attempts while
   // keeping production behavior unchanged (5/15min auth, 300/1min general)
   if (!isE2ETest) {
-    const clientIp = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || 'unknown';
+    const clientIp = getClientIp(request);
 
     // Auth routes get stricter rate limiting
     if (pathname === '/api/auth') {
@@ -416,7 +499,12 @@ export async function proxy(request: NextRequest) {
 // ── Helper: add all security headers to a response ──
 function addSecurityHeaders(response: NextResponse, cspNonce?: string): void {
   response.headers.set('X-Content-Type-Options', 'nosniff');
-  response.headers.set('X-Frame-Options', 'DENY');
+  // ── FIX (BUG-013): DENY blocked iframe embedding/preview. Set SAMEORIGIN for
+  // production (clickjacking-safe, same-origin only) and allow framing in
+  // dev/preview; X-Frame-Options is omitted when CSP frame-ancestors carries a
+  // cross-origin allowlist (it can't express multiple origins).
+  const xFrameOptions = getXFrameOptions();
+  if (xFrameOptions) response.headers.set('X-Frame-Options', xFrameOptions);
   response.headers.set('X-XSS-Protection', '0');
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
@@ -440,5 +528,5 @@ function addSecurityHeaders(response: NextResponse, cspNonce?: string): void {
 }
 
 export const config = {
-  matcher: ['/api/:path*'],
+  matcher: ['/api/:path*', '/uploads/:path*'],
 };

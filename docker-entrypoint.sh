@@ -48,6 +48,22 @@ echo "Generating Prisma client..."
 npx prisma generate $SCHEMA_FLAG
 echo "Prisma client generated."
 
+# ── Bootstrap the first ADMIN account (BUG-003) ──
+# A fresh deploy has no users and thus no way to log in. If INITIAL_ADMIN_EMAIL and
+# INITIAL_ADMIN_PASSWORD are provided, create the first ADMIN (idempotent — skips if
+# any user already exists or the email is taken). Strong-password requirements are
+# enforced and mustChangePassword=true is set so the first logon forces a change.
+if [ -n "$INITIAL_ADMIN_EMAIL" ] && [ -n "$INITIAL_ADMIN_PASSWORD" ]; then
+  echo "Bootstrapping initial ADMIN user..."
+  if node scripts/bootstrap-admin.mjs; then
+    echo "Initial ADMIN bootstrap completed."
+  else
+    echo "WARNING: admin bootstrap failed (continuing). ${INITIAL_ADMIN_EMAIL}" >&2
+  fi
+else
+  echo "No INITIAL_ADMIN_EMAIL/INITIAL_ADMIN_PASSWORD provided — skipping admin bootstrap."
+fi
+
 # ── Start the application ──
 echo "Starting CRM v1.1 on port ${PORT:-3000}..."
 exec "$@"
