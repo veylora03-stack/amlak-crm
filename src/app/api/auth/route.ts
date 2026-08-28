@@ -74,7 +74,9 @@ export async function POST(request: NextRequest) {
     }
 
     // ── Create session token ──
-    const sessionToken = createSessionToken(user.id, user.role);
+    // Embed mustChangePassword so the middleware can expose it (as a header) and
+    // requirePermission can block data access until the forced password change.
+    const sessionToken = createSessionToken(user.id, user.role, user.mustChangePassword);
     log.info('Login successful', { userId: user.id, role: user.role });
 
     // Return user info (without password)

@@ -198,11 +198,19 @@ function LoginForm() {
       const res = await apiPost('/api/auth', { email, password });
       const data = await res.json();
       if (!res.ok) { crmToast.error(data.error || crmMessages.loginFailed); return; }
-      // Save user and session data (token will be in cookie too, but store for Bearer header)
+      // Save user and session data.
+      // NOTE: the server intentionally does NOT return a token in the response body —
+      // auth is carried by the HttpOnly session_token cookie (set automatically by the
+      // browser). We still call setSession with the userId/role (and an empty token) so
+      // the `crm_logged_in` flag is persisted and rehydrate() restores the session on
+      // refresh. The empty token keeps the Bearer-header fallback inert (the cookie is
+      // the real credential), and the store's getToken() stays null.
       setCurrentUser(data.user);
-      if (data.session?.token) {
-        setSession({ userId: data.session.userId, role: data.session.role, token: data.session.token });
-      }
+      setSession({
+        userId: data.session?.userId || data.user.id,
+        role: data.session?.role || data.user.role,
+        token: '',
+      });
     } catch { crmToast.error(crmMessages.serverError); }
     finally { setLoading(false); }
   };

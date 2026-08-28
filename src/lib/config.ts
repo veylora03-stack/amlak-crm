@@ -75,12 +75,12 @@ export const TOKEN_EXPIRY_SECONDS = TOKEN_EXPIRY_HOURS * 60 * 60;
 
 // ── Cookie settings ──
 export const COOKIE_SECURE = IS_PRODUCTION;
-// ── sameSite: 'strict' prevents the cookie from being sent on cross-site navigations
-// (e.g., clicking a link from an external site). Trade-off: users following a direct
-// link to the app from email/Slack/etc. won't be authenticated on the first request
-// and will need to re-authenticate. This is acceptable for a CRM handling sensitive data.
-// Use 'lax' if seamless cross-site navigation is required.
-export const COOKIE_SAME_SITE = 'strict' as const;
+// ── sameSite: 'lax' — MUST match src/proxy.ts (which issues the rotated session
+// cookie). Previously config.ts used 'strict' while proxy.ts used 'lax', causing
+// the session cookie to be rewritten with a different SameSite value on rotation.
+// 'lax' keeps the cookie on same-site navigations (typical for a localhost CRM)
+// and is the value used by the proxy, so the two paths can never diverge again.
+export const COOKIE_SAME_SITE = 'lax' as const;
 export const COOKIE_MAX_AGE = TOKEN_EXPIRY_SECONDS;
 export const COOKIE_PATH = '/';
 

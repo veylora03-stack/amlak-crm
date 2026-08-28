@@ -215,22 +215,30 @@ async function signPayloadEdge(payload: string): Promise<string> {
 }
 
 // ── Edge-compatible token creation (for session rotation) ──
-async function createTokenEdge(userId: string, role: string): Promise<string> {
+// Format must match src/lib/auth.ts createSessionToken:
+//   {userId}:{role}:{mustChangePassword}:{timestamp}:{signature}
+function boolToFlag(v: boolean): string {
+  return v ? '1' : '0';
+}
+function flagToBool(v: string | undefined): boolean {
+  return v === '1';
+}
+async function createTokenEdge(userId: string, role: string, mustChangePassword: boolean = false): Promise<string> {
   const timestamp = Date.now();
-  const payload = `${userId}:${role}:${timestamp}`;
+  const payload = `${userId}:${role}:${boolToFlag(mustChangePassword)}:${timestamp}`;
   const signature = await signPayloadEdge(payload);
   return `${payload}:${signature}`;
 }
 
 // ── Edge-compatible HMAC-SHA256 verification using Web Crypto API ──
-async function verifyTokenEdge(token: string): Promise<{ userId: string; role: string; valid: boolean; timestamp: number } | null> {
+async function verifyTokenEdge(token: string): Promise<{ userId: string; role: string; mustChangePassword: boolean; valid: boolean; timestamp: number } | null> {
   if (!token) return null;
 
   const parts = token.split(':');
-  if (parts.length !== 4) return null;
+  if (parts.length !== 5) return null;
 
-  const [userId, role, timestampStr, signature] = parts;
-  const payload = `${userId}:${role}:${timestampStr}`;
+  const [userId, role, mustChangePassword, timestampStr, signature] = parts;
+  const payload = `${userId}:${role}:${mustChangePassword}:${timestampStr}`;
   const expectedSignature = await signPayloadEdge(payload);
 
   if (signature !== expectedSignature) return null;
@@ -240,7 +248,7 @@ async function verifyTokenEdge(token: string): Promise<{ userId: string; role: s
   const tokenAge = Date.now() - timestamp;
   if (tokenAge > TOKEN_EXPIRY_MS) return null;
 
-  return { userId, role, valid: true, timestamp };
+  return { userId, role, mustChangePassword: flagToBool(mustChangePassword), valid: true, timestamp };
 }
 
 // ── Check if token should be rotated ──
@@ -372,6 +380,7 @@ export async function proxy(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-session-userid', session.userId);
   requestHeaders.set('x-session-role', session.role);
+  requestHeaders.set('x-session-mustchange', boolToFlag(session.mustChangePassword));
 
   const response = NextResponse.next({
     request: {
@@ -385,7 +394,7 @@ export async function proxy(request: NextRequest) {
   // if a token is stolen — the old token still works until TOKEN_EXPIRY_MS
   // but the rotated cookie supersedes it.
   if (shouldRotateTokenEdge(session.timestamp)) {
-    const newToken = await createTokenEdge(session.userId, session.role);
+    const newToken = await createTokenEdge(session.userId, session.role, session.mustChangePassword);
     response.cookies.set('session_token', newToken, {
       httpOnly: true,
       secure: COOKIE_SECURE,

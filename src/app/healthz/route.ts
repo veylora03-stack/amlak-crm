@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { APP_VERSION } from './../../lib/version';
 import { db } from '@/lib/db';
 
 export async function GET() {
@@ -41,7 +42,7 @@ export async function GET() {
     return NextResponse.json({
       status: 'ok',
       timestamp: new Date().toISOString(),
-      version: '1.1.0',
+      version: APP_VERSION,
       db: {
         type: dbType,
         status: 'connected',
@@ -61,7 +62,7 @@ export async function GET() {
     return NextResponse.json({
       status: 'degraded',
       timestamp: new Date().toISOString(),
-      version: '1.1.0',
+      version: APP_VERSION,
       db: {
         type: dbType,
         status: 'error',

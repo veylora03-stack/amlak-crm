@@ -193,3 +193,30 @@ today.setHours(0, 0, 0, 0);
 - **مهم‌ترین و تنها بلوکرِ مطلقِ اجرا/بیلد**، خطای سینتکس در `src/app/api/customers/route.ts` بود که **رفع شد**؛ اکنون پروژه از نظر Syntax سالم است و `GET /api/customers` با احراز هویت/فیلترها کار می‌کند.
 - پروژه از نظر معماری و ویژگی غنی است، اما **تکرار منطق (ماتریس مجوز، نسخه، SameSite) و چند ناسازگاری زمان/کنسال** وجود دارد که برای تولید مهم‌اند، ولی برای «اجرای لوکال» بیشترِ آن‌ها مانع شروع نیستند؛ فقط **راه‌اندازی اولیه (env + prisma generate/migrate/seed)** باید طبق بخش ۲ انجام شود.
 - بسیاری از خطاهای TypeScript که با `tsc` مشاهده شد (TS7006/TS2339/TS2345/TS2305) ناشی از **نبودِ کلاینت تولید‌شده‌ی Prisma** در این سندباکس است و با `prisma generate` موفق برطرف می‌شوند؛ این‌ها به‌عنوان باگ سورس گزارش نمی‌شوند.
+
+---
+
+## ۸) وضعیت رفع موارد (به‌روزرسانی ۱۴۰۵/۰۶/۰۶)
+
+موارد زیر در این برنچ (پس از گزارش) اصلاح شدند و در همان برنچ تست/verify شدند:
+
+| # | موضوع | وضعیت | فایل(ها) |
+|---|---|---|---|
+| ۳.۶ / ۴.۴ | ماتریس مجوز تکراری (۳ نسخه) | ✅ رفع — یک منبع واحد ساخته شد | `src/lib/permissions.ts` (جدید)؛ `src/lib/auth.ts` و `src/hooks/use-permissions.ts` اکنون از همان ایمپورت می‌کنند. `V11PermissionKey` هم از آنجا re-export می‌شود |
+| ۳.۱ | ناهماهنگی `SameSite` (strict در config / lax در proxy) | ✅ رفع — هر دو `lax` شدند | `src/lib/config.ts` |
+| ۳.۲ | باگ `getIranToday()` (وابسته به tz سرور) | ✅ رفع — محاسبه‌ی مرز روز به‌صورت UTC‑safe با افست +۳:۳۰ | `src/lib/api-helpers.ts` |
+| ۳.۳ / ۵ـ۲ | اعمال‌نشدن `mustChangePassword` در سمت سرور | ✅ رفع — پرچم در توکن session قرار گرفت و توسط پراکسی به هدر رانده می‌شود؛ `requirePermission` همه‌ی endpointهای داده را تا تغییر رمز مسدود می‌کند (به‌جز `/api/auth/change-password`) | `src/lib/auth.ts`, `src/proxy.ts`, `src/lib/api-helpers.ts`, `src/app/api/auth/route.ts`, `src/app/api/auth/change-password/route.ts` |
+| ۴.۲ | پرچم `crm_logged_in` هرگز ست نمی‌شد (هرگز `setSession` صدا زده نمی‌شد) | ✅ رفع — پس از لاگین، `setSession` همیشه صدا زده می‌شود تا روی رفرش session بازگردد | `src/components/crm/crm-app.tsx` |
+| ۳.۸ | ناهماهنگی نسخه (`/api`=0.2.1 و `/healthz`=1.1.0) | ✅ رفع — یک منبع واحد | `src/lib/version.ts` (جدید)؛ `src/app/api/route.ts`, `src/app/healthz/route.ts` |
+| — | افزودن تست واحد برای منطق توکن/ SameSite | ✅ اضافه شد | `src/lib/__tests__/auth-token.test.ts` |
+
+**وضعیت verification:**
+- `eslint` روی همه‌ی فایل‌های تغییر‌یافته: تمیز (بلا خطا/هشدار).
+- کلیه‌ی تست‌های vitest: **۲۱ فایل / ۳۸۰ تست، همه pass** (شامل ۲۷۵ تست permissions + تست جدید auth‑token).
+- `tsc --noEmit`: تعداد خطاها **بدون تغییر (۱۱۱)** که همگی ناشی از «نبودِ کلاینت تولید‌شده‌ی Prisma» در این سندباکس است؛ هیچ خطای جدیدی از فایل‌های تغییر‌یافته توسط من اضافه نشده.
+- Syntax check روی کل `src` (۲۴۶ فایل): **۰ خطا**.
+
+**مواردی که به‌صورت عمدی در این مرحله اصلاح نشدند (برای کاهش ریسک/نیازمند تغییر بزرگ‌تر):**
+- افزودن CSP/HSTS به صفحات SPA (در `next.config.ts`) — چرا که محلولِ strict CSP با اسکریپت inline تغییر تم‌تر در `layout.tsx` تداخل می‌کند و نیازمند nonce در لایت‌اوت است؛ در برنچ بعدی به‌همراه nonce پیاده‌سازی می‌شود.
+- حذف وابستگی‌های مرده (`next-auth`, `@next-auth/prisma-adapter`, `@types/bcryptjs`) — به‌دلیل چرخش سنگین در `package-lock.json`/`bun.lock` و عدم امکان اجرای `bun` در این محیط؛ به‌صورت جداگانه انجام می‌شود.
+- پیاده‌سازی session store برای ابطال واقعی توکن‌های stateless.

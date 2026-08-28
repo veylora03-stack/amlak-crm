@@ -89,7 +89,8 @@ export async function POST(request: NextRequest) {
     // NOTE: Full server-side revocation of all existing sessions would require
     // a session store (e.g., DB table or Redis) to track and invalidate tokens.
     // The current HMAC-signed tokens are stateless, so only the cookie is rotated here.
-    const newToken = createSessionToken(user.id, sessionUser.role);
+    // mustChangePassword is now false — issue a token that unlocks all endpoints.
+    const newToken = createSessionToken(user.id, sessionUser.role, false);
     const response = NextResponse.json({
       success: true,
       message: 'رمز عبور با موفقیت تغییر کرد',
