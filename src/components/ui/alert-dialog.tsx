@@ -28,6 +28,26 @@ function AlertDialogPortal({
   )
 }
 
+// ── FIX (P3): `aria-describedby` / AlertDialogDescription a11y warning ──
+// Radix warns in dev when AlertDialogContent has no description. Same strategy as
+// dialog.tsx: detect a caller-supplied description; if absent, inject a
+// visually-hidden fallback so the dialog stays accessible and the warning is gone.
+function hasAlertDialogDescription(children: React.ReactNode): boolean {
+  let found = false;
+  React.Children.forEach(children, (child) => {
+    if (found || !React.isValidElement(child)) return;
+    if (child.type === AlertDialogDescription) {
+      found = true;
+      return;
+    }
+    const grandChildren = (child.props as { children?: React.ReactNode }).children;
+    if (grandChildren) {
+      if (hasAlertDialogDescription(grandChildren)) found = true;
+    }
+  });
+  return found;
+}
+
 function AlertDialogOverlay({
   className,
   ...props
@@ -46,6 +66,7 @@ function AlertDialogOverlay({
 
 function AlertDialogContent({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content>) {
   return (
@@ -58,7 +79,16 @@ function AlertDialogContent({
           className
         )}
         {...props}
-      />
+      >
+        {children}
+        {/* FIX (P3): supply a visually-hidden description when the caller didn't
+            provide one (avoids the Radix a11y warning, keeps SR users informed). */}
+        {!hasAlertDialogDescription(children) && (
+          <AlertDialogPrimitive.Description className="sr-only">
+            هشدار
+          </AlertDialogPrimitive.Description>
+        )}
+      </AlertDialogPrimitive.Content>
     </AlertDialogPortal>
   )
 }

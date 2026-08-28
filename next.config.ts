@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-// ── FIX (BUG-013): clickjacking / iframe-embedding policy ──
+// ── FIX (BUG-013) + P3: page security headers ──
 // Modern browsers honor CSP `frame-ancestors` over the older X-Frame-Options
 // header, so we set both consistently. Allowing framing is necessary for the
 // live preview iframe and for legitimate embedding (SSO/portal).
@@ -19,14 +19,23 @@ function getXFrameOptions(): string {
   return process.env.NODE_ENV === "production" ? "SAMEORIGIN" : "";
 }
 
-// Returns only the frame-related headers with non-empty values, so we never emit
-// an invalid empty header (some proxies reject them). Keeps CSP consistent with
-// the X-Frame-Options policy.
+// Page-level security headers (pages pass through the proxy's early NextResponse.next(),
+// so this static config is the actual source of page headers). The CSP emitted here
+// intentionally contains ONLY `frame-ancestors` (no `default-src`/`script-src`):
+// setting `default-src 'self'` here would block the inline theme <script> in
+// layout.tsx and Next's own inline hydration scripts, because next.config headers
+// cannot carry a per-request nonce. The API routes get their full CSP from the proxy.
 function buildFrameHeaders(): { key: string; value: string }[] {
   const headers: { key: string; value: string }[] = [];
   const xfo = getXFrameOptions();
   if (xfo) headers.push({ key: 'X-Frame-Options', value: xfo });
-  headers.push({ key: 'Content-Security-Policy', value: `default-src 'self'; frame-ancestors ${getFrameAncestors()}` });
+  headers.push({ key: 'Content-Security-Policy', value: `frame-ancestors ${getFrameAncestors()}` });
+  // ── FIX (P3): HSTS on pages in production (proxy already does this for API routes,
+  //   but pages pass through to the static headers below). HSTS is HTTPS-only, so it
+  //   is set only when NODE_ENV=production.
+  if (process.env.NODE_ENV === 'production') {
+    headers.push({ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains; preload' });
+  }
   return headers;
 }
 
